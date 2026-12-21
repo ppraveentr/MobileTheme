@@ -24,6 +24,7 @@ final class ThemeSchemaValidator {
         "semanticOverrides", "colors", "backgrounds", "borders", "fonts", "styles"
     ]
     private static let styleKeys: Set<String> = ["forgroundColor", "linkColor", "font", "background", "border", "alignment"]
+    private static let backgroundKeys: Set<String> = ["color", "ignoringSafeArea", "gradient"]
     private static let alignments: Set<String> = ["left", "center", "right"]
 
     func validate(_ data: Data) throws {
@@ -130,9 +131,7 @@ final class ThemeSchemaValidator {
             issues.append("\(path): expected an object")
             return
         }
-        let allObjects = dict.values.allSatisfy { $0 is JSON }
-        let isGroup = allObjects && (dict.isEmpty || !Set(dict.keys).isSubset(of: Self.styleKeys))
-        if isGroup {
+        if isStyleGroup(dict) {
             for (name, child) in dict { styleNode(child, "\(path).\(name)") }
             return
         }
@@ -148,6 +147,29 @@ final class ThemeSchemaValidator {
         }
         if let bg = dict["background"], !(bg is String) {
             background(bg, "\(path).background")
+        }
+    }
+
+    private func isStyleGroup(_ dict: JSON) -> Bool {
+        guard dict.isEmpty || dict.values.allSatisfy({ $0 is JSON }) else { return false }
+        guard Set(dict.keys).isSubset(of: Self.styleKeys) else { return true }
+        return dict.contains { key, value in
+            guard let child = value as? JSON else { return false }
+            if key == "background", Set(child.keys).isSubset(of: Self.backgroundKeys) {
+                return child.values.contains { value in
+                    guard let nested = value as? JSON else { return false }
+                    return containsStyleNode(nested)
+                }
+            }
+            return isStyleGroup(child) || Set(child.keys).isSubset(of: Self.styleKeys)
+        }
+    }
+
+    private func containsStyleNode(_ dict: JSON) -> Bool {
+        if !dict.isEmpty && Set(dict.keys).isSubset(of: Self.styleKeys) { return true }
+        return dict.values.contains { value in
+            guard let child = value as? JSON else { return false }
+            return containsStyleNode(child)
         }
     }
 
