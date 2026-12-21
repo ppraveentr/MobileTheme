@@ -18,7 +18,6 @@ struct ColorSchemeToggleModifier: ViewModifier {
                 Toggle(isOn: $isLightMode) {
                     Image(systemName: isLightMode ? "sun.max.fill" : "moon.fill")
                 }
-                .toggleStyle(.button)
                 .accessibilityLabel("Light mode")
             }
         }
