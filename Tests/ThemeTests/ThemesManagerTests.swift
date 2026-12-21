@@ -93,6 +93,51 @@ enum GeneratedStyleIDs {
         XCTAssertNotNil(color)
     }
 
+    func testRegisterModulePrefersProviderNamespaceOverPayloadNamespace() async throws {
+        let moduleData = Data(
+            """
+            {
+                "namespace": "vendor",
+                "styles": {
+                    "Label": {
+                        "Primary": { "forgroundColor": "text.primary" }
+                    }
+                },
+                "colors": {
+                    "text.primary": "#000000"
+                }
+            }
+            """.utf8
+        )
+
+        try await ThemesManager.setupApplicationTheme(Data("{}".utf8))
+        try await ThemesManager.register(TestThemeModule(themeData: moduleData))
+
+        let style = await ThemesManager.style(ThemeStyleID("account.Label.Primary"))
+        let color = await ThemesManager.color(ColorID("account.text.primary"))
+        let payloadNamespacedStyle = await ThemesManager.style(ThemeStyleID("vendor.Label.Primary"))
+        XCTAssertNotNil(style)
+        XCTAssertNotNil(color)
+        XCTAssertNil(payloadNamespacedStyle)
+    }
+
+    func testStyleGroupNameCanMatchStyleProperty() throws {
+        let json = """
+        {
+            "fonts": { "body": { "styleName": "body" } },
+            "styles": {
+                "Card": {
+                    "background": { "font": "body" }
+                }
+            }
+        }
+        """
+
+        let model = try ThemeModel.generateModel(Data(json.utf8))
+
+        XCTAssertNotNil(model.styles["Card.background"]?.font)
+    }
+
     func testStyleModifierAcceptsTypedStyleIDAndColorOverride() {
         let styleID = GeneratedStyleIDs.labelPrimary
         let styledView = Text("Primary").style(styleID)

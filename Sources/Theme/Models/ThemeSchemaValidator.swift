@@ -130,9 +130,7 @@ final class ThemeSchemaValidator {
             issues.append("\(path): expected an object")
             return
         }
-        let allObjects = dict.values.allSatisfy { $0 is JSON }
-        let isGroup = allObjects && (dict.isEmpty || !Set(dict.keys).isSubset(of: Self.styleKeys))
-        if isGroup {
+        if isStyleGroup(dict) {
             for (name, child) in dict { styleNode(child, "\(path).\(name)") }
             return
         }
@@ -148,6 +146,14 @@ final class ThemeSchemaValidator {
         }
         if let bg = dict["background"], !(bg is String) {
             background(bg, "\(path).background")
+        }
+    }
+
+    private func isStyleGroup(_ dict: JSON) -> Bool {
+        guard dict.isEmpty || dict.values.allSatisfy({ $0 is JSON }) else { return false }
+        return dict.values.allSatisfy { value in
+            guard let child = value as? JSON else { return false }
+            return isStyleGroup(child) || Set(child.keys).isSubset(of: Self.styleKeys)
         }
     }
 

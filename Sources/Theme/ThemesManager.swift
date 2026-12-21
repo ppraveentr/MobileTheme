@@ -33,7 +33,10 @@ public actor ThemesManager {
     public static func register(_ module: ThemeModuleProviding) async throws {
         let currentModel = await shared.themeModel ?? ThemeModel()
         let moduleModel = try ThemeModel.generateModel(module.themeData, fallbackModel: currentModel)
-        try currentModel.merge(moduleModel, namespace: moduleModel.namespace ?? module.namespace)
+        let namespace = module.namespace.isEmpty
+            ? (moduleModel.namespace ?? module.namespace)
+            : module.namespace
+        try currentModel.merge(moduleModel, namespace: namespace)
         await shared.setThemeModel(currentModel)
     }
 
