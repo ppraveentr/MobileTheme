@@ -157,6 +157,15 @@ enum GeneratedStyleIDs {
         }
     }
 
+    func testObjectValuedStylePropertyIsNotMisclassifiedAsAGroup() throws {
+        let json = #"{"styles":{"Label":{"Primary":{"font":{"size":12}}}}}"#
+
+        XCTAssertThrowsError(try ThemeModel.generateModel(Data(json.utf8))) { error in
+            let issues = (error as? ThemeSchemaError)?.issues ?? []
+            XCTAssertTrue(issues.contains("$.styles.Label.Primary.font: expected a string"))
+        }
+    }
+
     func testStyleModifierAcceptsTypedStyleIDAndColorOverride() {
         let styleID = GeneratedStyleIDs.labelPrimary
         let styledView = Text("Primary").style(styleID)

@@ -152,18 +152,14 @@ final class ThemeSchemaValidator {
 
     private func isStyleGroup(_ dict: JSON) -> Bool {
         guard dict.isEmpty || dict.values.allSatisfy({ $0 is JSON }) else { return false }
-        guard !Set(dict.keys).isSubset(of: Self.styleKeys) else {
-            for (key, value) in dict {
-                guard key == "background", let background = value as? JSON else {
-                    return true
-                }
-                guard Set(background.keys).isSubset(of: Self.backgroundKeys) else {
-                    return true
-                }
+        guard Set(dict.keys).isSubset(of: Self.styleKeys) else { return true }
+        return dict.contains { key, value in
+            guard let child = value as? JSON else { return false }
+            if key == "background", Set(child.keys).isSubset(of: Self.backgroundKeys) {
+                return false
             }
-            return false
+            return isStyleGroup(child) || Set(child.keys).isSubset(of: Self.styleKeys)
         }
-        return true
     }
 
     // MARK: Primitives
