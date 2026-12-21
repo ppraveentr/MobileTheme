@@ -425,6 +425,21 @@ extension ThemesManagerTests {
         }
     }
 
+    func testStyleGroupCanUseStylePropertyName() throws {
+        let json = """
+        {
+            "styles": {
+                "Card": {
+                    "background": { "alignment": "center" }
+                }
+            }
+        }
+        """
+
+        let model = try ThemeModel.generateModel(Data(json.utf8))
+        XCTAssertEqual(model.styles["Card.background"]?.alignment, .center)
+    }
+
     func testGenerateModelResolvesBorderShadow() throws {
         let json = """
         {
