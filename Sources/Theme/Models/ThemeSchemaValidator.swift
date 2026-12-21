@@ -24,6 +24,7 @@ final class ThemeSchemaValidator {
         "semanticOverrides", "colors", "backgrounds", "borders", "fonts", "styles"
     ]
     private static let styleKeys: Set<String> = ["forgroundColor", "linkColor", "font", "background", "border", "alignment"]
+    private static let backgroundKeys: Set<String> = ["color", "ignoringSafeArea", "gradient"]
     private static let alignments: Set<String> = ["left", "center", "right"]
 
     func validate(_ data: Data) throws {
@@ -151,10 +152,18 @@ final class ThemeSchemaValidator {
 
     private func isStyleGroup(_ dict: JSON) -> Bool {
         guard dict.isEmpty || dict.values.allSatisfy({ $0 is JSON }) else { return false }
-        return dict.values.allSatisfy { value in
-            guard let child = value as? JSON else { return false }
-            return isStyleGroup(child) || Set(child.keys).isSubset(of: Self.styleKeys)
+        guard !Set(dict.keys).isSubset(of: Self.styleKeys) else {
+            for (key, value) in dict {
+                guard key == "background", let background = value as? JSON else {
+                    return true
+                }
+                guard Set(background.keys).isSubset(of: Self.backgroundKeys) else {
+                    return true
+                }
+            }
+            return false
         }
+        return true
     }
 
     // MARK: Primitives

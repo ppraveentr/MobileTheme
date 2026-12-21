@@ -138,6 +138,25 @@ enum GeneratedStyleIDs {
         XCTAssertNotNil(model.styles["Card.background"]?.font)
     }
 
+    func testMisspelledStylePropertyReportsPropertyPath() throws {
+        let json = """
+        {
+            "styles": {
+                "Label": {
+                    "Primary": {
+                        "foregroundColor": "text.primary"
+                    }
+                }
+            }
+        }
+        """
+
+        XCTAssertThrowsError(try ThemeModel.generateModel(Data(json.utf8))) { error in
+            let issues = (error as? ThemeSchemaError)?.issues ?? []
+            XCTAssertTrue(issues.contains("$.styles.Label.Primary.foregroundColor: unknown key"))
+        }
+    }
+
     func testStyleModifierAcceptsTypedStyleIDAndColorOverride() {
         let styleID = GeneratedStyleIDs.labelPrimary
         let styledView = Text("Primary").style(styleID)
