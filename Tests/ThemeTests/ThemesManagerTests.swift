@@ -105,6 +105,82 @@ enum GeneratedStyleIDs {
         _ = dotStyleView
     }
 
+    func testLinkColorDefaultsOverridesAndCache() async throws {
+        let json = """
+        {
+            "palettes": {
+                "light": { "base": { "text": "#000000", "link": "#0000FF", "other": "#FF0000" } },
+                "dark": { "base": { "text": "#FFFFFF", "link": "#00FFFF", "other": "#FF00FF" } }
+            },
+            "semantic": {
+                "text": "{palette.base.text}",
+                "link": "{palette.base.link}",
+                "other": "{palette.base.other}"
+            },
+            "styles": { "Label": { "Rich": { "forgroundColor": "text", "linkColor": "link" } } }
+        }
+        """
+        try await ThemesManager.setupApplicationTheme(Data(json.utf8))
+        let id = ThemeStyleID("Label.Rich")
+        let baseResult = await ThemesManager.resolvedStyle(styleID: id, foregroundColorID: nil)
+        let base = try XCTUnwrap(baseResult)
+        XCTAssertEqual(base.linkColor?.value(.light), Color(hex: "#0000FF"))
+        XCTAssertEqual(base.linkColor?.value(.dark), Color(hex: "#00FFFF"))
+
+        let overrideResult = await ThemesManager.resolvedStyle(
+            styleID: id, foregroundColorID: ColorID("text"), linkColorID: ColorID("other")
+        )
+        let override = try XCTUnwrap(overrideResult)
+        XCTAssertEqual(override.forground?.value(.light), Color(hex: "#000000"))
+        XCTAssertEqual(override.linkColor?.value(.light), Color(hex: "#FF0000"))
+        XCTAssertEqual(override.linkColor?.value(.dark), Color(hex: "#FF00FF"))
+
+        let cachedBaseResult = await ThemesManager.resolvedStyle(styleID: id, foregroundColorID: nil)
+        let cachedBase = try XCTUnwrap(cachedBaseResult)
+        XCTAssertEqual(cachedBase.linkColor?.value(.light), Color(hex: "#0000FF"))
+        let differentLinkResult = await ThemesManager.resolvedStyle(
+            styleID: id, foregroundColorID: ColorID("text"), linkColorID: ColorID("link")
+        )
+        let differentLink = try XCTUnwrap(differentLinkResult)
+        XCTAssertEqual(differentLink.linkColor?.value(.light), Color(hex: "#0000FF"))
+    }
+
+    func testLinkAndForegroundSelectionsPreserveEachOther() {
+        let forward: SemanticStyle<AccountSemanticColors> = .labelPrimaryDot.textPrimary.link(.textPrimary)
+        let reverse: SemanticStyle<AccountSemanticColors> = .labelPrimaryDot.link(.textPrimary).textPrimary
+        XCTAssertEqual(forward.selection.semanticColor, ColorID("account.text.primary"))
+        XCTAssertEqual(forward.selection.linkColor, ColorID("account.text.primary"))
+        XCTAssertEqual(forward.selection, reverse.selection)
+        let token = StyleToken(ThemeStyleID("Label.Rich"), foregroundColorID: ColorID("text"))
+            .link(ColorID("link"))
+        XCTAssertEqual(token.foregroundColorID, ColorID("text"))
+        XCTAssertEqual(token.linkColorID, ColorID("link"))
+        _ = Text("Read [terms](https://example.com)").style(.labelPrimaryDot.textPrimary.link(.textPrimary))
+    }
+
+    func testLinkColorRejectsInvalidAndUnknownTokens() throws {
+        let wrongType = #"{"styles":{"Label":{"Rich":{"linkColor":5}}}}"#
+        XCTAssertThrowsError(try ThemeModel.generateModel(Data(wrongType.utf8))) { error in
+            XCTAssertTrue((error as? ThemeSchemaError)?.issues.contains(
+                "$.styles.Label.Rich.linkColor: expected a string"
+            ) == true)
+        }
+        let unknownToken = #"{"styles":{"Label":{"Rich":{"linkColor":"missing"}}}}"#
+        XCTAssertThrowsError(try ThemeModel.generateModel(Data(unknownToken.utf8))) { error in
+            XCTAssertEqual(error as? ThemeResolutionError, .missingToken("missing"))
+        }
+    }
+
+    func testModuleLinkColorCanReferenceBaseToken() async throws {
+        let base = ##"{"colors":{"link":"#0000FF"}}"##
+        let module = #"{"namespace":"account","styles":{"Label":{"Rich":{"linkColor":"link"}}}}"#
+        try await ThemesManager.setupApplicationTheme(Data(base.utf8))
+        try await ThemesManager.register(JSONThemeModuleProvider(themeData: Data(module.utf8)))
+        let result = await ThemesManager.style(ThemeStyleID("account.Label.Rich"))
+        let style = try XCTUnwrap(result)
+        XCTAssertEqual(style.linkColor?.value(.light), Color(hex: "#0000FF"))
+    }
+
     func testRegisterModuleCannotOverrideExistingNamespacedStyles() async throws {
         try await ThemesManager.setupApplicationTheme(Self.semanticThemeData())
         try await ThemesManager.register(TestThemeModule(themeData: Self.semanticThemeData()))
@@ -552,4 +628,8 @@ extension ThemesManagerTests {
 
 extension SemanticStyle where Colors == ThemesManagerTests.AccountSemanticColors {
     static var labelPrimaryDot: Self { .style(ThemesManagerTests.GeneratedStyleIDs.accountLabelPrimary) }
+}
+
+extension SemanticColorReference where Colors == ThemesManagerTests.AccountSemanticColors {
+    static var textPrimary: Self { .init(ColorID("account.text.primary")) }
 }

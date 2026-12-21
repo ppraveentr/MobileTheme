@@ -30,6 +30,7 @@ public class ThemeModel {
 
     struct UserStyle {
         var forground: Appearance<Color>?
+        var linkColor: Appearance<Color>?
         var background: StyleBackground?
         var font: Appearance<Font>?
         var border: StyleBorder?
@@ -202,6 +203,7 @@ extension ThemeModel {
 
         return UserStyle(
             forground: foreground,
+            linkColor: lookup.color(style.linkColor),
             background: background,
             font: font,
             border: border,

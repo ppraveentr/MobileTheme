@@ -84,6 +84,7 @@
       "additionalProperties": false,
       "properties": {
         "forgroundColor": { "type": "string" },
+        "linkColor": { "type": "string" },
         "font": { "type": "string" },
         "border": { "type": "string" },
         "alignment": { "enum": ["left", "center", "right"] },

@@ -49,6 +49,7 @@ struct ThemeJSONModel: Codable {
 
     struct UserStyleModel: Codable {
         var forgroundColor: String?
+        var linkColor: String?
         var font: String?
         var background: StyleBackgroundReferenceModel?
         var border: String?

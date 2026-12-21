@@ -86,6 +86,26 @@ Namespaced module registration is additive for styles: existing namespaced
 style IDs are not overridden. The `SemanticStyle` / `@StyleValue` API remains
 available for existing call sites.
 
+#### Link colors
+Styles can define a default semantic link color, resolved for light and dark mode:
+```json
+"Rich": { "font": "body", "forgroundColor": "textNeutral", "linkColor": "textLink" }
+```
+For typed dot syntax, the generated color set also exposes references for link overrides:
+```swift
+extension SemanticColorReference where Colors == CoreTheme.ColorSet {
+    static var textBrand: Self { .init(CoreTheme.Colors.textBrand) }
+}
+
+Text("Read the [terms](https://example.com/terms)")
+    .style(.labelRich)
+Text("Read the [terms](https://example.com/terms)")
+    .style(.labelRich.textNeutral.link(.textBrand))
+```
+The override is independent of the foreground color. Link colors use SwiftUI
+`tint`, so they apply to all links in the view and can also affect controls
+inside it. HTML parsing and individual link colors are not provided.
+
 For JSON-backed modules, declare the namespace in the module theme and register
 it with `JSONThemeModuleProvider`; the namespace is read from the payload rather
 than duplicated in a provider type:

@@ -62,7 +62,12 @@ struct ThemeResolver: ThemeResolving {
             model.borders[$0] = ThemeModel.StyleBorder.create($1, lookup: lookup)
         }
         payload.fonts?.forEach { model.fonts[$0] = Font.style($1) }
-        payload.flattenedStyles().forEach { model.styles[$0] = ThemeModel.style($1, lookup: lookup) }
+        for (key, style) in payload.flattenedStyles() {
+            if let linkColor = style.linkColor, lookup.color(linkColor) == nil {
+                throw ThemeResolutionError.missingToken(linkColor)
+            }
+            model.styles[key] = ThemeModel.style(style, lookup: lookup)
+        }
         return model
     }
 

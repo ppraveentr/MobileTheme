@@ -11,23 +11,30 @@ import SwiftUI
 public struct ThemeModifier: ViewModifier {
     let styleID: ThemeStyleID
     let foregroundColorID: ColorID?
+    let linkColorID: ColorID?
     let viewState: ViewState
 
     @State private var themeStyle: ThemeModel.UserStyle?
 
     public func body(content: Content) -> some View {
         let resolvedStyleID = styleID.appendingState(viewState)
-        let taskID = ResolvedStyleTaskID(styleID: resolvedStyleID, foregroundColorID: foregroundColorID)
+        let taskID = ResolvedStyleTaskID(
+            styleID: resolvedStyleID,
+            foregroundColorID: foregroundColorID,
+            linkColorID: linkColorID
+        )
         let backGroundStyle = themeStyle?.background
         return content
             .task(id: taskID) {
             themeStyle = await ThemesManager.resolvedStyle(
                 styleID: resolvedStyleID,
-                foregroundColorID: foregroundColorID
+                foregroundColorID: foregroundColorID,
+                linkColorID: linkColorID
             )
             }
             .theme(themeStyle?.font)
             .theme(.foreground(color: themeStyle?.forground))
+            .modifier(LinkTintModifier(color: themeStyle?.linkColor))
             .theme(.background(color: backGroundStyle?.color, ignoreSafeArea: backGroundStyle?.ignoringSafeArea))
             .gradientStyle(backGroundStyle?.gradient, ignoreSafeArea: backGroundStyle?.ignoringSafeArea ?? false)
             .theme(themeStyle?.border)
@@ -38,6 +45,7 @@ public struct ThemeModifier: ViewModifier {
 private struct ResolvedStyleTaskID: Hashable {
     let styleID: ThemeStyleID
     let foregroundColorID: ColorID?
+    let linkColorID: ColorID?
 }
 
 public extension View {
@@ -60,6 +68,7 @@ public extension View {
             ThemeModifier(
                 styleID: semanticStyleToken.styleID,
                 foregroundColorID: semanticStyleToken.foregroundColorID,
+                linkColorID: semanticStyleToken.linkColorID,
                 viewState: viewState
             )
         )
@@ -71,7 +80,14 @@ public extension View {
     ///   - viewState: Optional component state suffix.
     /// - Returns: Modified ``View`` that incorporates the theme modifier.
     func style(_ selection: StyleSelectionValue, viewState: ViewState = .normal) -> some View {
-        style(selection.semanticStyle, semanticColor: selection.semanticColor, viewState: viewState)
+        style(
+            StyleToken(
+                styleID: selection.semanticStyle.styleID,
+                foregroundColorID: selection.semanticColor,
+                linkColorID: selection.linkColor
+            ),
+            viewState: viewState
+        )
     }
 
     /// Applies a generated semantic style selection bound to a semantic color set.

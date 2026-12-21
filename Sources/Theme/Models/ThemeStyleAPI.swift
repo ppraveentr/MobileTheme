@@ -53,18 +53,24 @@ extension ThemeStyleID {
 public struct StyleToken: Hashable, Sendable {
     public let styleID: ThemeStyleID
     public let foregroundColorID: ColorID?
+    public let linkColorID: ColorID?
 
-    public init(styleID: ThemeStyleID, foregroundColorID: ColorID? = nil) {
+    public init(styleID: ThemeStyleID, foregroundColorID: ColorID? = nil, linkColorID: ColorID? = nil) {
         self.styleID = styleID
         self.foregroundColorID = foregroundColorID
+        self.linkColorID = linkColorID
     }
 
-    public init(_ styleID: ThemeStyleID, foregroundColorID: ColorID? = nil) {
-        self.init(styleID: styleID, foregroundColorID: foregroundColorID)
+    public init(_ styleID: ThemeStyleID, foregroundColorID: ColorID? = nil, linkColorID: ColorID? = nil) {
+        self.init(styleID: styleID, foregroundColorID: foregroundColorID, linkColorID: linkColorID)
     }
 
-    public init(_ rawValue: String, foregroundColorID: ColorID? = nil) {
-        self.init(styleID: .init(rawValue), foregroundColorID: foregroundColorID)
+    public init(_ rawValue: String, foregroundColorID: ColorID? = nil, linkColorID: ColorID? = nil) {
+        self.init(styleID: .init(rawValue), foregroundColorID: foregroundColorID, linkColorID: linkColorID)
+    }
+
+    public func link(_ colorID: ColorID) -> StyleToken {
+        StyleToken(styleID: styleID, foregroundColorID: foregroundColorID, linkColorID: colorID)
     }
 }
 
@@ -88,14 +94,20 @@ public struct StyleScope: Hashable, Sendable {
 public struct StyleSelectionValue: Hashable, Sendable {
     public let semanticStyle: StyleScope
     public let semanticColor: ColorID?
+    public let linkColor: ColorID?
 
-    public init(_ semanticStyle: StyleScope, semanticColor: ColorID? = nil) {
+    public init(_ semanticStyle: StyleScope, semanticColor: ColorID? = nil, linkColor: ColorID? = nil) {
         self.semanticStyle = semanticStyle
         self.semanticColor = semanticColor
+        self.linkColor = linkColor
     }
 
     public func semanticColor(_ semanticColor: ColorID) -> StyleSelectionValue {
-        StyleSelectionValue(semanticStyle, semanticColor: semanticColor)
+        StyleSelectionValue(semanticStyle, semanticColor: semanticColor, linkColor: linkColor)
+    }
+
+    public func link(_ colorID: ColorID) -> StyleSelectionValue {
+        StyleSelectionValue(semanticStyle, semanticColor: semanticColor, linkColor: colorID)
     }
 
     public func semanticColor(_ rawValue: String) -> StyleSelectionValue {
@@ -109,6 +121,15 @@ public struct StyleSelectionValue: Hashable, Sendable {
 
 public protocol SemanticColor {
     init()
+}
+
+/// A generated color reference tied to a semantic color set.
+public struct SemanticColorReference<Colors: SemanticColor> {
+    public let colorID: ColorID
+
+    public init(_ colorID: ColorID) {
+        self.colorID = colorID
+    }
 }
 
 @dynamicMemberLookup
@@ -125,6 +146,10 @@ public struct SemanticStyle<Colors: SemanticColor> {
     /// through the generic `style<Colors>(_:)` view modifier overload.
     public subscript(dynamicMember keyPath: KeyPath<Colors, ColorID>) -> Self {
         Self(selection: selection.semanticColor(semanticColors[keyPath: keyPath]))
+    }
+
+    public func link(_ color: SemanticColorReference<Colors>) -> Self {
+        Self(selection: selection.link(color.colorID))
     }
 }
 

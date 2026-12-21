@@ -39,7 +39,11 @@ Usage:
 ```swift
 .style(.labelBase)
 .style(.labelPrimary.textNeutral)
+.style(.labelRich.textNeutral.link(.textBrand))
 ```
+The optional JSON `linkColor` and typed link override resolve independently of
+the foreground and are applied as a SwiftUI tint. Generated
+`SemanticColorReference` members bind link overrides to the style's color set.
 The IDs are declared in generated Swift, allowing call sites to refer to a
 named typed value instead of spelling the token string. `SemanticStyle` and
 the `@StyleValue` / `@ColorValue` wrappers remain available for existing APIs.
@@ -61,13 +65,13 @@ the `@StyleValue` / `@ColorValue` wrappers remain available for existing APIs.
   entry points (`setupApplicationTheme`, `register`, `style`, `color`, `font`,
   `resolvedStyle`) are `async` and hop through actor isolation.
 - `ThemeModifier` resolves styles with `.task(id:)` + `await` rather than
-  `DispatchQueue.main.async`, keyed on `(styleID, foregroundColorID)` so a
+  `DispatchQueue.main.async`, keyed on `(styleID, foregroundColorID, linkColorID)` so a
   style change only re-triggers resolution when the identity actually changes.
 
 ## Lookup and Caching
 - Base style and color lookups are dictionary-based (`O(1)`).
 - `ThemesManager` includes an in-memory cache for resolved style variants:
-  - key: `themeVersion + styleID + foregroundColorID`
+  - key: `themeVersion + styleID + foregroundColorID + linkColorID`
   - invalidated on theme setup/register updates (`themeVersion` incremented,
     cache cleared).
 

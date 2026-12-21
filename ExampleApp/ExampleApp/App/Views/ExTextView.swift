@@ -27,6 +27,12 @@ struct ExTextView: View {
                     .padding()
                     .style(.labelPrimary.textNeutral)
             }
+            section("Link colors") {
+                Text("Default: read the [example](https://apple.com).")
+                    .style(.labelRich)
+                Text("Override: visit the [example](https://apple.com).")
+                    .style(.labelRich.textNeutral.link(.textBrand))
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

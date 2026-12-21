@@ -23,7 +23,7 @@ final class ThemeSchemaValidator {
         "$schema", "version", "schemaVersion", "themeId", "namespace", "palettes", "semantic",
         "semanticOverrides", "colors", "backgrounds", "borders", "fonts", "styles"
     ]
-    private static let styleKeys: Set<String> = ["forgroundColor", "font", "background", "border", "alignment"]
+    private static let styleKeys: Set<String> = ["forgroundColor", "linkColor", "font", "background", "border", "alignment"]
     private static let alignments: Set<String> = ["left", "center", "right"]
 
     func validate(_ data: Data) throws {
@@ -138,6 +138,7 @@ final class ThemeSchemaValidator {
         }
         checkKeys(dict, allowed: Self.styleKeys, path: path)
         string(dict["forgroundColor"], "\(path).forgroundColor")
+        string(dict["linkColor"], "\(path).linkColor")
         string(dict["font"], "\(path).font")
         string(dict["border"], "\(path).border")
         if let alignment = dict["alignment"] {
