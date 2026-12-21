@@ -1,0 +1,102 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "MobileTheme theme",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "version": { "type": "string" },
+    "schemaVersion": { "type": "integer" },
+    "themeId": { "type": "string" },
+    "namespace": { "type": "string" },
+    "palettes": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": { "$ref": "#/$defs/stringMap" }
+      }
+    },
+    "semantic": {
+      "oneOf": [
+        { "$ref": "#/$defs/stringMap" },
+        { "type": "object", "additionalProperties": { "$ref": "#/$defs/stringMap" } }
+      ]
+    },
+    "semanticOverrides": {
+      "type": "object",
+      "additionalProperties": { "$ref": "#/$defs/stringMap" }
+    },
+    "colors": { "$ref": "#/$defs/stringMap" },
+    "backgrounds": { "type": "object", "additionalProperties": { "$ref": "#/$defs/background" } },
+    "borders": { "type": "object", "additionalProperties": { "$ref": "#/$defs/border" } },
+    "fonts": { "type": "object", "additionalProperties": { "$ref": "#/$defs/font" } },
+    "styles": { "type": "object", "additionalProperties": { "$ref": "#/$defs/styleNode" } }
+  },
+  "$defs": {
+    "stringMap": { "type": "object", "additionalProperties": { "type": "string" } },
+    "font": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "size": { "type": "number" },
+        "weight": { "type": "string" },
+        "styleName": { "type": "string" }
+      }
+    },
+    "background": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "color": { "type": "string" },
+        "ignoringSafeArea": { "type": "boolean" },
+        "gradient": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["colors"],
+          "properties": {
+            "colors": { "type": "array", "items": { "type": "string" } },
+            "locations": { "type": "array", "items": { "type": "number" } }
+          }
+        }
+      }
+    },
+    "border": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "radius": { "type": "array", "items": { "type": "number" } },
+        "thickness": { "type": "number" },
+        "color": { "type": "string" },
+        "shadow": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "color": { "type": "string" },
+            "radius": { "type": "number" },
+            "x": { "type": "number" },
+            "y": { "type": "number" }
+          }
+        }
+      }
+    },
+    "style": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "forgroundColor": { "type": "string" },
+        "font": { "type": "string" },
+        "border": { "type": "string" },
+        "alignment": { "enum": ["left", "center", "right"] },
+        "background": {
+          "oneOf": [{ "type": "string" }, { "$ref": "#/$defs/background" }]
+        }
+      }
+    },
+    "styleNode": {
+      "oneOf": [
+        { "$ref": "#/$defs/style" },
+        { "type": "object", "additionalProperties": { "$ref": "#/$defs/styleNode" } }
+      ]
+    }
+  }
+}

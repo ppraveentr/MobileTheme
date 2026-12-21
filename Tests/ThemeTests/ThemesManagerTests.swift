@@ -218,6 +218,39 @@ enum GeneratedStyleIDs {
         }
     }
 
+    func testGenerateModelRejectsSchemaViolations() throws {
+        let json = """
+        {
+            "schemaVersion": "one",
+            "unknownRoot": true,
+            "borders": { "Card": { "shadow": { "radius": "big" } } },
+            "styles": { "Label": { "Base": { "alignment": "middle" } } }
+        }
+        """
+
+        XCTAssertThrowsError(try ThemeModel.generateModel(Data(json.utf8))) { error in
+            let issues = (error as? ThemeSchemaError)?.issues ?? []
+            XCTAssertTrue(issues.contains("$.schemaVersion: expected an integer"))
+            XCTAssertTrue(issues.contains("$.unknownRoot: unknown key"))
+            XCTAssertTrue(issues.contains("$.borders.Card.shadow.radius: expected a number"))
+            XCTAssertTrue(issues.contains { $0.hasPrefix("$.styles.Label.Base.alignment") })
+        }
+    }
+
+    func testGenerateModelResolvesBorderShadow() throws {
+        let json = """
+        {
+            "schemaVersion": 1,
+            "colors": { "shadow": "#000000" },
+            "borders": { "Card": { "shadow": { "color": "shadow", "radius": 4, "y": 2 } } }
+        }
+        """
+
+        let model = try ThemeModel.generateModel(Data(json.utf8))
+        XCTAssertEqual(model.borders["Card"]?.shadow?.radius, 4)
+        XCTAssertEqual(model.borders["Card"]?.shadow?.y, 2)
+    }
+
     func testGenerateModelFailsForCyclicAlias() throws {
         let json = """
         {

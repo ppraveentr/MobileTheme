@@ -29,6 +29,7 @@ public struct ThemeModifier: ViewModifier {
             .theme(themeStyle?.font)
             .theme(.foreground(color: themeStyle?.forground))
             .theme(.background(color: backGroundStyle?.color, ignoreSafeArea: backGroundStyle?.ignoringSafeArea))
+            .gradientStyle(backGroundStyle?.gradient, ignoreSafeArea: backGroundStyle?.ignoringSafeArea ?? false)
             .theme(themeStyle?.border)
             .theme(themeStyle?.alignment)
     }

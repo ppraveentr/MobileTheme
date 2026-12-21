@@ -52,6 +52,14 @@ private extension BorderStyleModifier {
         themeValue?.color?.value(colorScheme)
     }
 
+    var shadowColor: Color {
+        themeValue?.shadow?.color?.value(colorScheme) ?? .clear
+    }
+
+    var shadowRadius: CGFloat { themeValue?.shadow?.radius ?? 0 }
+    var shadowX: CGFloat { themeValue?.shadow?.x ?? 0 }
+    var shadowY: CGFloat { themeValue?.shadow?.y ?? 0 }
+
     var corners: RectCorner {
         RectCorner.corners(themeValue?.radius)
     }

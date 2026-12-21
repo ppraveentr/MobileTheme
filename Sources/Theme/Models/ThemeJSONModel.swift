@@ -129,6 +129,14 @@ struct ThemeJSONModel: Codable {
         var radius: [CGFloat]?
         var thickness: CGFloat?
         var color: String?
+        var shadow: ShadowModel?
+    }
+
+    struct ShadowModel: Codable {
+        var color: String?
+        var radius: CGFloat?
+        var x: CGFloat?
+        var y: CGFloat?
     }
 
     enum AlignmentModel: String, Codable {

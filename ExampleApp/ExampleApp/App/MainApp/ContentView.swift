@@ -6,16 +6,30 @@
 //
 
 import SwiftUI
+import Theme
 
 struct ContentView: View {
+    @AppStorage("isLightMode") private var isLightMode: Bool = true
+
     var body: some View {
         NavigationView {
-            Form {
-                NavigationContentView(title: "Dark/Light Mode Themes example") { ExTextView() }
+            ScrollView {
+                ExTextView()
+                    .padding(20)
+            }
+            .navigationTitle("Mobile Theme")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Toggle(isOn: $isLightMode) {
+                        Image(systemName: isLightMode ? "sun.max.fill" : "moon.fill")
+                    }
+                    .toggleStyle(.button)
+                    .accessibilityLabel("Light mode")
+                }
             }
         }
-        .navigationTitle("Mobile Theme")
-        .navigationBarTitleDisplayMode(.inline)
+        .modifier(ColorSchemeModifier(isLightMode: $isLightMode))
     }
 }
 
@@ -23,4 +37,7 @@ struct ContentView: View {
 
 #Preview {
     ContentView()
+        .task {
+            await ThemeLoader.setupApplicationTheme()
+        }
 }
