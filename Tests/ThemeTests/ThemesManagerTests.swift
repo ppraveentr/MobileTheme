@@ -37,6 +37,11 @@ private enum AccountSemanticStyle {
     static var labelPrimary: SemanticStyle<AccountSemanticColors>
 }
 
+enum GeneratedStyleIDs {
+    static let labelPrimary = ThemeStyleID("Label.Primary")
+    static let accountLabelPrimary = ThemeStyleID("account.Label.Primary")
+}
+
     func testGenerateModelResolvesSemanticColorsForLightAndDarkMode() throws {
         let model = try ThemeModel.generateModel(Self.semanticThemeData())
 
@@ -58,6 +63,122 @@ private enum AccountSemanticStyle {
 
         let style = await ThemesManager.style(ThemeStyleID("account.Label.Primary"))
         XCTAssertNotNil(style)
+    }
+
+    func testRegisterJSONModuleUsesNamespaceDeclaredInThemePayload() async throws {
+        let moduleData = Data(
+            """
+            {
+                "schemaVersion": 1,
+                "themeId": "account-module",
+                "namespace": "account",
+                "styles": {
+                    "Label": {
+                        "Primary": { "forgroundColor": "text.primary" }
+                    }
+                },
+                "colors": {
+                    "text.primary": "#000000"
+                }
+            }
+            """.utf8
+        )
+
+        try await ThemesManager.setupApplicationTheme(Self.semanticThemeData())
+        try await ThemesManager.register(JSONThemeModuleProvider(themeData: moduleData))
+
+        let style = await ThemesManager.style(ThemeStyleID("account.Label.Primary"))
+        XCTAssertNotNil(style)
+        let color = await ThemesManager.color(ColorID("account.text.primary"))
+        XCTAssertNotNil(color)
+    }
+
+    func testStyleModifierAcceptsTypedStyleIDAndColorOverride() {
+        let styleID = GeneratedStyleIDs.labelPrimary
+        let styledView = Text("Primary").style(styleID)
+        let coloredView = Text("Primary").style(styleID[ColorID("text.primary")])
+        let dotStyleView = Text("Primary").style(.labelPrimaryDot.textPrimary)
+
+        XCTAssertEqual(styleID.rawValue, "Label.Primary")
+        _ = styledView
+        _ = coloredView
+        _ = dotStyleView
+    }
+
+    func testLinkColorDefaultsOverridesAndCache() async throws {
+        let json = """
+        {
+            "palettes": {
+                "light": { "base": { "text": "#000000", "link": "#0000FF", "other": "#FF0000" } },
+                "dark": { "base": { "text": "#FFFFFF", "link": "#00FFFF", "other": "#FF00FF" } }
+            },
+            "semantic": {
+                "text": "{palette.base.text}",
+                "link": "{palette.base.link}",
+                "other": "{palette.base.other}"
+            },
+            "styles": { "Label": { "Rich": { "forgroundColor": "text", "linkColor": "link" } } }
+        }
+        """
+        try await ThemesManager.setupApplicationTheme(Data(json.utf8))
+        let id = ThemeStyleID("Label.Rich")
+        let baseResult = await ThemesManager.resolvedStyle(styleID: id, foregroundColorID: nil)
+        let base = try XCTUnwrap(baseResult)
+        XCTAssertEqual(base.linkColor?.value(.light), Color(hex: "#0000FF"))
+        XCTAssertEqual(base.linkColor?.value(.dark), Color(hex: "#00FFFF"))
+
+        let overrideResult = await ThemesManager.resolvedStyle(
+            styleID: id, foregroundColorID: ColorID("text"), linkColorID: ColorID("other")
+        )
+        let override = try XCTUnwrap(overrideResult)
+        XCTAssertEqual(override.forground?.value(.light), Color(hex: "#000000"))
+        XCTAssertEqual(override.linkColor?.value(.light), Color(hex: "#FF0000"))
+        XCTAssertEqual(override.linkColor?.value(.dark), Color(hex: "#FF00FF"))
+
+        let cachedBaseResult = await ThemesManager.resolvedStyle(styleID: id, foregroundColorID: nil)
+        let cachedBase = try XCTUnwrap(cachedBaseResult)
+        XCTAssertEqual(cachedBase.linkColor?.value(.light), Color(hex: "#0000FF"))
+        let differentLinkResult = await ThemesManager.resolvedStyle(
+            styleID: id, foregroundColorID: ColorID("text"), linkColorID: ColorID("link")
+        )
+        let differentLink = try XCTUnwrap(differentLinkResult)
+        XCTAssertEqual(differentLink.linkColor?.value(.light), Color(hex: "#0000FF"))
+    }
+
+    func testLinkAndForegroundSelectionsPreserveEachOther() {
+        let forward: SemanticStyle<AccountSemanticColors> = .labelPrimaryDot.textPrimary.link(.textPrimary)
+        let reverse: SemanticStyle<AccountSemanticColors> = .labelPrimaryDot.link(.textPrimary).textPrimary
+        XCTAssertEqual(forward.selection.semanticColor, ColorID("account.text.primary"))
+        XCTAssertEqual(forward.selection.linkColor, ColorID("account.text.primary"))
+        XCTAssertEqual(forward.selection, reverse.selection)
+        let token = StyleToken(ThemeStyleID("Label.Rich"), foregroundColorID: ColorID("text"))
+            .link(ColorID("link"))
+        XCTAssertEqual(token.foregroundColorID, ColorID("text"))
+        XCTAssertEqual(token.linkColorID, ColorID("link"))
+        _ = Text("Read [terms](https://example.com)").style(.labelPrimaryDot.textPrimary.link(.textPrimary))
+    }
+
+    func testLinkColorRejectsInvalidAndUnknownTokens() throws {
+        let wrongType = #"{"styles":{"Label":{"Rich":{"linkColor":5}}}}"#
+        XCTAssertThrowsError(try ThemeModel.generateModel(Data(wrongType.utf8))) { error in
+            XCTAssertTrue((error as? ThemeSchemaError)?.issues.contains(
+                "$.styles.Label.Rich.linkColor: expected a string"
+            ) == true)
+        }
+        let unknownToken = #"{"styles":{"Label":{"Rich":{"linkColor":"missing"}}}}"#
+        XCTAssertThrowsError(try ThemeModel.generateModel(Data(unknownToken.utf8))) { error in
+            XCTAssertEqual(error as? ThemeResolutionError, .missingToken("missing"))
+        }
+    }
+
+    func testModuleLinkColorCanReferenceBaseToken() async throws {
+        let base = ##"{"colors":{"link":"#0000FF"}}"##
+        let module = #"{"namespace":"account","styles":{"Label":{"Rich":{"linkColor":"link"}}}}"#
+        try await ThemesManager.setupApplicationTheme(Data(base.utf8))
+        try await ThemesManager.register(JSONThemeModuleProvider(themeData: Data(module.utf8)))
+        let result = await ThemesManager.style(ThemeStyleID("account.Label.Rich"))
+        let style = try XCTUnwrap(result)
+        XCTAssertEqual(style.linkColor?.value(.light), Color(hex: "#0000FF"))
     }
 
     func testRegisterModuleCannotOverrideExistingNamespacedStyles() async throws {
@@ -104,6 +225,9 @@ private enum AccountSemanticStyle {
         XCTAssertNotNil(style.font)
     }
 
+}
+
+extension ThemesManagerTests {
     func testGenerateModelFailsForMissingSemanticAlias() throws {
         let json = """
         {
@@ -121,6 +245,90 @@ private enum AccountSemanticStyle {
         XCTAssertThrowsError(try ThemeModel.generateModel(Data(json.utf8))) { error in
             XCTAssertEqual(error as? ThemeResolutionError, .missingToken("palette.neutral.900"))
         }
+    }
+
+    func testGenerateModelResolvesSharedSemanticTokensWithModeOverrides() throws {
+        let json = """
+        {
+            "schemaVersion": 1,
+            "themeId": "shared-semantics",
+            "palettes": {
+                "light": {
+                    "neutral": { "0": "#FFFFFF", "50": "#F0F2F5", "900": "#000000" }
+                },
+                "dark": {
+                    "neutral": { "0": "#FFFFFF", "50": "#222222" }
+                }
+            },
+            "semantic": {
+                "surface.canvas": "{palette.neutral.50}",
+                "text.primary": "{palette.neutral.900}"
+            },
+            "semanticOverrides": {
+                "dark": {
+                    "text.primary": "{palette.neutral.0}"
+                }
+            }
+        }
+        """
+
+        let model = try ThemeModel.generateModel(Data(json.utf8))
+        XCTAssertNotNil(model.colors["surface.canvas"]?.dark)
+        XCTAssertNotNil(model.colors["text.primary"]?.dark)
+    }
+
+    func testGenerateModelRejectsSemanticOverrideForUndeclaredToken() throws {
+        let json = """
+        {
+            "schemaVersion": 1,
+            "semantic": {
+                "text.primary": "#000000"
+            },
+            "semanticOverrides": {
+                "dark": {
+                    "text.secondary": "#FFFFFF"
+                }
+            }
+        }
+        """
+
+        XCTAssertThrowsError(try ThemeModel.generateModel(Data(json.utf8))) { error in
+            XCTAssertEqual(error as? ThemeResolutionError, .unknownSemanticOverride("text.secondary"))
+        }
+    }
+
+    func testGenerateModelRejectsSchemaViolations() throws {
+        let json = """
+        {
+            "schemaVersion": "one",
+            "unknownRoot": true,
+            "borders": { "Card": { "shadow": { "radius": "big" } } },
+            "styles": { "Label": { "Base": { "alignment": "middle" } } }
+        }
+        """
+
+        XCTAssertThrowsError(try ThemeModel.generateModel(Data(json.utf8))) { error in
+            let issues = (error as? ThemeSchemaError)?.issues ?? []
+            XCTAssertTrue(issues.contains("$.schemaVersion: expected an integer"))
+            XCTAssertTrue(issues.contains("$.unknownRoot: unknown key"))
+            XCTAssertTrue(issues.contains("$.borders.Card.shadow.radius: expected a number"))
+            XCTAssertTrue(issues.contains { $0.hasPrefix("$.styles.Label.Base.alignment") })
+        }
+    }
+
+    func testGenerateModelResolvesBorderShadow() throws {
+        let json = """
+        {
+            "schemaVersion": 1,
+            "colors": { "shadow": "#000000" },
+            "borders": { "Card": { "shadow": { "color": "shadow", "radius": 4, "x": 1, "y": 2 } } }
+        }
+        """
+
+        let model = try ThemeModel.generateModel(Data(json.utf8))
+        XCTAssertEqual(model.borders["Card"]?.shadow?.radius, 4)
+        XCTAssertEqual(model.borders["Card"]?.shadow?.offsetX, 1)
+        XCTAssertEqual(model.borders["Card"]?.shadow?.offsetY, 2)
     }
 
     func testGenerateModelFailsForCyclicAlias() throws {
@@ -188,6 +396,9 @@ private enum AccountSemanticStyle {
         XCTAssertNotNil(model.styles[ThemeStyleID("Label.Primary").rawValue])
     }
 
+}
+
+extension ThemesManagerTests {
     private static func semanticThemeData() -> Data {
         let json = """
         {
@@ -416,5 +627,9 @@ private enum AccountSemanticStyle {
 }
 
 extension SemanticStyle where Colors == ThemesManagerTests.AccountSemanticColors {
-    static var labelPrimaryDot: Self { .style(module: ThemesManagerTests.TestThemeModule.self, "Label.Primary") }
+    static var labelPrimaryDot: Self { .style(ThemesManagerTests.GeneratedStyleIDs.accountLabelPrimary) }
+}
+
+extension SemanticColorReference where Colors == ThemesManagerTests.AccountSemanticColors {
+    static var textPrimary: Self { .init(ColorID("account.text.primary")) }
 }

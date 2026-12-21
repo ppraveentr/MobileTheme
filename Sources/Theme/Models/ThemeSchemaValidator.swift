@@ -1,0 +1,207 @@
+//
+//  ThemeSchemaValidator.swift
+//  Theme
+//
+
+import Foundation
+
+struct ThemeSchemaError: LocalizedError, Equatable {
+    let issues: [String]
+
+    var errorDescription: String? {
+        "Theme JSON failed schema validation:\n" + issues.map { "- \($0)" }.joined(separator: "\n")
+    }
+}
+
+/// Validates the structure of every theme JSON payload (types and allowed keys)
+/// before it is decoded. Mirrors `Resources/theme.schema.json`.
+final class ThemeSchemaValidator {
+    private var issues = [String]()
+    private typealias JSON = [String: Any]
+
+    private static let rootKeys: Set<String> = [
+        "$schema", "version", "schemaVersion", "themeId", "namespace", "palettes", "semantic",
+        "semanticOverrides", "colors", "backgrounds", "borders", "fonts", "styles"
+    ]
+    private static let styleKeys: Set<String> = ["forgroundColor", "linkColor", "font", "background", "border", "alignment"]
+    private static let alignments: Set<String> = ["left", "center", "right"]
+
+    func validate(_ data: Data) throws {
+        let object: Any
+        do {
+            object = try JSONSerialization.jsonObject(with: data)
+        } catch {
+            throw ThemeSchemaError(issues: ["$: not valid JSON (\(error.localizedDescription))"])
+        }
+        guard let root = object as? JSON else {
+            throw ThemeSchemaError(issues: ["$: expected an object"])
+        }
+        issues = []
+        validateRoot(root)
+        if !issues.isEmpty { throw ThemeSchemaError(issues: issues.sorted()) }
+    }
+
+    private func validateRoot(_ root: JSON) {
+        checkKeys(root, allowed: Self.rootKeys, path: "$")
+        string(root["version"], "$.version")
+        string(root["themeId"], "$.themeId")
+        string(root["namespace"], "$.namespace")
+        integer(root["schemaVersion"], "$.schemaVersion")
+
+        object(root["palettes"], "$.palettes") { modes in
+            for (mode, palette) in modes {
+                object(palette, "$.palettes.\(mode)") { groups in
+                    for (group, tokens) in groups {
+                        stringMap(tokens, "$.palettes.\(mode).\(group)")
+                    }
+                }
+            }
+        }
+        object(root["semantic"], "$.semantic") { semantic in
+            // Either a shared token map or a map of per-mode token maps.
+            if semantic.values.allSatisfy({ $0 is String }) { return }
+            for (mode, tokens) in semantic { stringMap(tokens, "$.semantic.\(mode)") }
+        }
+        object(root["semanticOverrides"], "$.semanticOverrides") { modes in
+            for (mode, tokens) in modes { stringMap(tokens, "$.semanticOverrides.\(mode)") }
+        }
+        stringMap(root["colors"], "$.colors")
+        object(root["backgrounds"], "$.backgrounds") { items in
+            for (name, value) in items { background(value, "$.backgrounds.\(name)") }
+        }
+        object(root["borders"], "$.borders") { items in
+            for (name, value) in items { border(value, "$.borders.\(name)") }
+        }
+        object(root["fonts"], "$.fonts") { items in
+            for (name, value) in items { font(value, "$.fonts.\(name)") }
+        }
+        object(root["styles"], "$.styles") { nodes in
+            for (name, node) in nodes { styleNode(node, "$.styles.\(name)") }
+        }
+    }
+
+    private func font(_ value: Any, _ path: String) {
+        object(value, path) { dict in
+            checkKeys(dict, allowed: ["size", "weight", "styleName"], path: path)
+            number(dict["size"], "\(path).size")
+            string(dict["weight"], "\(path).weight")
+            string(dict["styleName"], "\(path).styleName")
+        }
+    }
+
+    private func border(_ value: Any, _ path: String) {
+        object(value, path) { dict in
+            checkKeys(dict, allowed: ["radius", "thickness", "color", "shadow"], path: path)
+            numberArray(dict["radius"], "\(path).radius")
+            number(dict["thickness"], "\(path).thickness")
+            string(dict["color"], "\(path).color")
+            object(dict["shadow"], "\(path).shadow") { shadow in
+                checkKeys(shadow, allowed: ["color", "radius", "x", "y"], path: "\(path).shadow")
+                string(shadow["color"], "\(path).shadow.color")
+                for key in ["radius", "x", "y"] { number(shadow[key], "\(path).shadow.\(key)") }
+            }
+        }
+    }
+
+    private func background(_ value: Any, _ path: String) {
+        object(value, path) { dict in
+            checkKeys(dict, allowed: ["color", "ignoringSafeArea", "gradient"], path: path)
+            string(dict["color"], "\(path).color")
+            if let flag = dict["ignoringSafeArea"], !isBool(flag) {
+                issues.append("\(path).ignoringSafeArea: expected a boolean")
+            }
+            object(dict["gradient"], "\(path).gradient") { gradient in
+                checkKeys(gradient, allowed: ["colors", "locations"],
+                          path: "\(path).gradient")
+                if let colors = gradient["colors"] {
+                    if let list = colors as? [Any], list.allSatisfy({ $0 is String }) {} else {
+                        issues.append("\(path).gradient.colors: expected an array of strings")
+                    }
+                } else {
+                    issues.append("\(path).gradient.colors: required")
+                }
+                numberArray(gradient["locations"], "\(path).gradient.locations")
+            }
+        }
+    }
+
+    private func styleNode(_ value: Any, _ path: String) {
+        guard let dict = value as? JSON else {
+            issues.append("\(path): expected an object")
+            return
+        }
+        let allObjects = dict.values.allSatisfy { $0 is JSON }
+        let isGroup = allObjects && (dict.isEmpty || !Set(dict.keys).isSubset(of: Self.styleKeys))
+        if isGroup {
+            for (name, child) in dict { styleNode(child, "\(path).\(name)") }
+            return
+        }
+        checkKeys(dict, allowed: Self.styleKeys, path: path)
+        string(dict["forgroundColor"], "\(path).forgroundColor")
+        string(dict["linkColor"], "\(path).linkColor")
+        string(dict["font"], "\(path).font")
+        string(dict["border"], "\(path).border")
+        if let alignment = dict["alignment"] {
+            if let text = alignment as? String, Self.alignments.contains(text) {} else {
+                issues.append("\(path).alignment: expected one of \(Self.alignments.sorted())")
+            }
+        }
+        if let bg = dict["background"], !(bg is String) {
+            background(bg, "\(path).background")
+        }
+    }
+
+    // MARK: Primitives
+
+    private func checkKeys(_ dict: JSON, allowed: Set<String>, path: String) {
+        for key in dict.keys where !allowed.contains(key) {
+            issues.append("\(path).\(key): unknown key")
+        }
+    }
+
+    private func object(_ value: Any?, _ path: String, _ body: (JSON) -> Void) {
+        guard let value else { return }
+        guard let dict = value as? JSON else {
+            issues.append("\(path): expected an object")
+            return
+        }
+        body(dict)
+    }
+
+    private func stringMap(_ value: Any?, _ path: String) {
+        object(value, path) { dict in
+            for (key, item) in dict where !(item is String) {
+                issues.append("\(path).\(key): expected a string")
+            }
+        }
+    }
+
+    private func string(_ value: Any?, _ path: String) {
+        if let value, !(value is String) { issues.append("\(path): expected a string") }
+    }
+
+    private func isBool(_ value: Any) -> Bool {
+        guard let number = value as? NSNumber else { return false }
+        return CFGetTypeID(number) == CFBooleanGetTypeID()
+    }
+
+    private func number(_ value: Any?, _ path: String) {
+        guard let value else { return }
+        if isBool(value) || !(value is NSNumber) { issues.append("\(path): expected a number") }
+    }
+
+    private func integer(_ value: Any?, _ path: String) {
+        guard let value else { return }
+        if isBool(value) || (value as? NSNumber).map({ $0.doubleValue != $0.doubleValue.rounded() }) ?? true {
+            issues.append("\(path): expected an integer")
+        }
+    }
+
+    private func numberArray(_ value: Any?, _ path: String) {
+        guard let value else { return }
+        guard let list = value as? [Any], list.allSatisfy({ $0 is NSNumber && !isBool($0) }) else {
+            issues.append("\(path): expected an array of numbers")
+            return
+        }
+    }
+}

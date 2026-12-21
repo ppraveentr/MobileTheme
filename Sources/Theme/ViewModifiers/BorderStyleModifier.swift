@@ -18,9 +18,11 @@ public struct BorderStyleModifier: ViewModifier {
 				content
                     .clipShape(shape)
                     .background(shape.stroke(color, lineWidth: thickness))
+                    .modifier(BorderShadowModifier(shadow: themeValue?.shadow))
 			} else {
 				content
 					.clipShape(shape)
+                    .modifier(BorderShadowModifier(shadow: themeValue?.shadow))
 			}
 		} else {
 			content
@@ -58,6 +60,22 @@ private extension BorderStyleModifier {
 
     func generateShape() -> BezierPathShape {
         BezierPathShape(radius: radius, corners: corners)
+    }
+}
+
+private struct BorderShadowModifier: ViewModifier {
+    let shadow: ThemeModel.StyleBorder.Shadow?
+    @Environment(\.colorScheme) private var colorScheme
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if let shadow, let color = shadow.color {
+            content
+                .compositingGroup()
+                .shadow(color: color.value(colorScheme), radius: shadow.radius, x: shadow.offsetX, y: shadow.offsetY)
+        } else {
+            content
+        }
     }
 }
 

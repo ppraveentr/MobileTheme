@@ -21,6 +21,7 @@ enum ThemeMergeError: LocalizedError, Equatable {
 public class ThemeModel {
     var themeId: String?
     var schemaVersion: Int?
+    var namespace: String?
     var colors = [String: Appearance<Color>]()
     var backgrounds = [String: StyleBackground]()
     var borders = [String: StyleBorder]()
@@ -29,6 +30,7 @@ public class ThemeModel {
 
     struct UserStyle {
         var forground: Appearance<Color>?
+        var linkColor: Appearance<Color>?
         var background: StyleBackground?
         var font: Appearance<Font>?
         var border: StyleBorder?
@@ -64,20 +66,41 @@ public class ThemeModel {
         var radius: [CGFloat]?
         var thickness: CGFloat?
         var color: Appearance<Color>?
+        var shadow: Shadow?
+
+        struct Shadow {
+            var color: Appearance<Color>?
+            var radius: CGFloat
+            var offsetX: CGFloat
+            var offsetY: CGFloat
+        }
 
         static func create(
             _ borderStyle: ThemeJSONModel.BorderModel,
             lookup: Lookup
         ) -> StyleBorder {
             let borderColor = lookup.color(borderStyle.color)
-            return .init(radius: borderStyle.radius, thickness: borderStyle.thickness, color: borderColor)
+            let shadow = borderStyle.shadow.map {
+                Shadow(
+                    color: lookup.color($0.color),
+                    radius: $0.radius ?? 0,
+                    offsetX: $0.offsetX ?? 0,
+                    offsetY: $0.offsetY ?? 0
+                )
+            }
+            return .init(radius: borderStyle.radius, thickness: borderStyle.thickness, color: borderColor, shadow: shadow)
         }
     }
 
     public struct StyleBackground {
         var color: Appearance<Color>?
         var ignoringSafeArea: Bool?
-        var gradient: ThemeJSONModel.GradientModel?
+        var gradient: Gradient?
+
+        struct Gradient {
+            var colors: [Appearance<Color>]
+            var locations: [CGFloat]?
+        }
 
         static func create(
             _ backgroundStyle: ThemeJSONModel.BackgroundModel,
@@ -87,7 +110,11 @@ public class ThemeModel {
             return .init(
                 color: bgLight,
                 ignoringSafeArea: backgroundStyle.ignoringSafeArea,
-                gradient: backgroundStyle.gradient
+                gradient: backgroundStyle.gradient.flatMap { gradient in
+                    let colors = gradient.colors.compactMap { lookup.color($0) ?? Color.style($0) }
+                    guard colors.count == gradient.colors.count else { return nil }
+                    return Gradient(colors: colors, locations: gradient.locations)
+                }
             )
         }
     }
@@ -116,11 +143,17 @@ public class ThemeModel {
 /// Generate ``ThemeModel`` based on `json Data`
 extension ThemeModel {
     static func generateModel(_ jsonData: Data, mode: ThemeMode = .light, fallbackModel: ThemeModel? = nil) throws -> ThemeModel {
+        try ThemeSchemaValidator().validate(jsonData)
         let theme = try JSONDecoder().decode(ThemeJSONModel.self, from: jsonData)
         let resolver = ThemeResolver()
         let model = try resolver.resolve(theme, mode: mode, fallbackModel: fallbackModel)
 
-        guard mode == .light, theme.semantic?[ThemeMode.dark.rawValue] != nil else {
+        let hasDarkSemantic = theme.semantic?.modes?[ThemeMode.dark.rawValue] != nil
+        let hasDarkOverrides = theme.semanticOverrides?[ThemeMode.dark.rawValue] != nil
+        let hasSharedSemanticWithDarkPalette = theme.semantic?.shared != nil
+            && theme.palettes?[ThemeMode.dark.rawValue] != nil
+        guard mode == .light,
+            hasDarkSemantic || hasDarkOverrides || hasSharedSemanticWithDarkPalette else {
             return model
         }
 
@@ -170,6 +203,7 @@ extension ThemeModel {
 
         return UserStyle(
             forground: foreground,
+            linkColor: lookup.color(style.linkColor),
             background: background,
             font: font,
             border: border,

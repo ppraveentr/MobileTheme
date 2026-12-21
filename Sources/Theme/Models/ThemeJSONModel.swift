@@ -9,6 +9,31 @@ import Foundation
 import SwiftUI
 
 struct ThemeJSONModel: Codable {
+    struct SemanticModel: Codable {
+        var shared: [String: String]?
+        var modes: [String: [String: String]]?
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.singleValueContainer()
+            if let shared = try? container.decode([String: String].self) {
+                self.shared = shared
+                self.modes = nil
+            } else {
+                self.shared = nil
+                self.modes = try container.decode([String: [String: String]].self)
+            }
+        }
+
+        func encode(to encoder: Encoder) throws {
+            var container = encoder.singleValueContainer()
+            if let shared {
+                try container.encode(shared)
+            } else {
+                try container.encode(modes ?? [:])
+            }
+        }
+    }
+
     struct FontModel: Codable {
         var size: CGFloat?
         /// Based on ``Font/Weight``
@@ -24,6 +49,7 @@ struct ThemeJSONModel: Codable {
 
     struct UserStyleModel: Codable {
         var forgroundColor: String?
+        var linkColor: String?
         var font: String?
         var background: StyleBackgroundReferenceModel?
         var border: String?
@@ -104,6 +130,20 @@ struct ThemeJSONModel: Codable {
         var radius: [CGFloat]?
         var thickness: CGFloat?
         var color: String?
+        var shadow: ShadowModel?
+    }
+
+    struct ShadowModel: Codable {
+        var color: String?
+        var radius: CGFloat?
+        var offsetX: CGFloat?
+        var offsetY: CGFloat?
+
+        enum CodingKeys: String, CodingKey {
+            case color, radius
+            case offsetX = "x"
+            case offsetY = "y"
+        }
     }
 
     enum AlignmentModel: String, Codable {
@@ -124,8 +164,10 @@ struct ThemeJSONModel: Codable {
     var version: String?
     var schemaVersion: Int?
     var themeId: String?
+    var namespace: String?
     var palettes: [String: [String: [String: String]]]?
-    var semantic: [String: [String: String]]?
+    var semantic: SemanticModel?
+    var semanticOverrides: [String: [String: String]]?
     var colors: [String: String]?
     var backgrounds: [String: BackgroundModel]?
     var borders: [String: BorderModel]?

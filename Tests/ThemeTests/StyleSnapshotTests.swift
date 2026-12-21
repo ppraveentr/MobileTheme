@@ -5,6 +5,99 @@ import XCTest
 
 @MainActor
 final class StyleSnapshotTests: XCTestCase {
+    func testMarkdownLinkUsesThemeTintForBothColorSchemes() throws {
+        let light = try renderedLinkColorCounts(scheme: .light)
+        let dark = try renderedLinkColorCounts(scheme: .dark)
+        XCTAssertGreaterThan(light.red, light.blue, "Light mode should render the link in red")
+        XCTAssertGreaterThan(dark.blue, dark.red, "Dark mode should render the link in blue")
+        XCTAssertGreaterThan(light.black, 0, "The surrounding text should keep its foreground color")
+        XCTAssertGreaterThan(dark.black, 0, "The surrounding text should keep its foreground color")
+    }
+
+    private func renderedLinkColorCounts(scheme: ColorScheme) throws -> (red: Int, blue: Int, black: Int) {
+        let view = Text("Read [terms](https://example.com)")
+            .font(.system(size: 30))
+            .foregroundColor(.black)
+            .modifier(LinkTintModifier(color: Appearance(.red, dark: .blue)))
+            .environment(\.colorScheme, scheme)
+        let renderer = ImageRenderer(content: view)
+        renderer.scale = 1
+        let image = try XCTUnwrap(renderer.cgImage)
+        var pixels = [UInt8](repeating: 0, count: image.width * image.height * 4)
+        try pixels.withUnsafeMutableBytes { buffer in
+            let context = try XCTUnwrap(CGContext(
+                data: buffer.baseAddress, width: image.width, height: image.height, bitsPerComponent: 8,
+                bytesPerRow: image.width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            ))
+            context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        }
+        var red = 0
+        var blue = 0
+        var black = 0
+        for index in stride(from: 0, to: pixels.count, by: 4) {
+            if Int(pixels[index]) > Int(pixels[index + 2]) + 20 { red += 1 }
+            if Int(pixels[index + 2]) > Int(pixels[index]) + 20 { blue += 1 }
+            if pixels[index + 3] > 128 && pixels[index] < 20 && pixels[index + 1] < 20
+                && pixels[index + 2] < 20 {
+                black += 1
+            }
+        }
+        return (red, blue, black)
+    }
+
+    func testBorderShadowRendersOutsideCardWithAndWithoutStroke() throws {
+        let json = """
+        {
+            "colors": { "shadow": "#FF000000,,#FFFFFFFF", "border": "#00FF00" },
+            "borders": {
+                "plain": { "radius": [8, 8, 8, 8], "shadow": { "color": "shadow", "radius": 6, "x": 2, "y": 3 } },
+                "outlined": { "color": "border", "radius": [8, 8, 8, 8], "shadow": { "color": "shadow", "radius": 6, "x": 2, "y": 3 } }
+            }
+        }
+        """
+        let model = try ThemeModel.generateModel(Data(json.utf8))
+        for key in ["plain", "outlined"] {
+            let border = try XCTUnwrap(model.borders[key])
+            XCTAssertNotNil(border.shadow?.color?.dark)
+            var withoutShadow = border
+            withoutShadow.shadow = nil
+            for scheme in [ColorScheme.light, .dark] {
+                let baseline = try outsideCardAlpha(border: withoutShadow, scheme: scheme)
+                let withShadow = try outsideCardAlpha(border: border, scheme: scheme)
+                XCTAssertGreaterThan(withShadow, baseline, "\(key) shadow should render in \(scheme) mode")
+            }
+        }
+    }
+
+    private func outsideCardAlpha(border: ThemeModel.StyleBorder, scheme: ColorScheme) throws -> Int {
+        let view = Color.blue
+            .frame(width: 40, height: 40)
+            .theme(border)
+            .padding(20)
+            .environment(\.colorScheme, scheme)
+        let renderer = ImageRenderer(content: view)
+        renderer.scale = 1
+        let image = try XCTUnwrap(renderer.cgImage)
+        XCTAssertEqual(image.width, 80)
+        XCTAssertEqual(image.height, 80)
+        var pixels = [UInt8](repeating: 0, count: image.width * image.height * 4)
+        try pixels.withUnsafeMutableBytes { buffer in
+            let context = try XCTUnwrap(CGContext(
+                data: buffer.baseAddress, width: image.width, height: image.height, bitsPerComponent: 8,
+                bytesPerRow: image.width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            ))
+            context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        }
+        return (0..<image.height).reduce(0) { total, rowIndex in
+            total + (0..<image.width).reduce(0) { row, columnIndex in
+                let outside = columnIndex < 18 || columnIndex >= 62 || rowIndex < 18 || rowIndex >= 62
+                return row + (outside ? Int(pixels[(rowIndex * image.width + columnIndex) * 4 + 3]) : 0)
+            }
+        }
+    }
+
     func testStyledViewSnapshotHashLightMode() async throws {
         try await ThemesManager.setupApplicationTheme(Self.snapshotThemeData())
         let imageData = try renderSnapshot(colorScheme: .light)

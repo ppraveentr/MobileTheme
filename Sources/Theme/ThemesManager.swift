@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import os
 import SwiftUI
 
 public actor ThemesManager {
@@ -32,7 +33,7 @@ public actor ThemesManager {
     public static func register(_ module: ThemeModuleProviding) async throws {
         let currentModel = await shared.themeModel ?? ThemeModel()
         let moduleModel = try ThemeModel.generateModel(module.themeData, fallbackModel: currentModel)
-        try currentModel.merge(moduleModel, namespace: module.namespace)
+        try currentModel.merge(moduleModel, namespace: moduleModel.namespace ?? module.namespace)
         await shared.setThemeModel(currentModel)
     }
 
@@ -67,15 +68,24 @@ extension ThemesManager {
         await shared.themeModel?.colors[semanticColorID.rawValue]
     }
 
-    static func resolvedStyle(styleID: ThemeStyleID, foregroundColorID: ColorID?) async -> ThemeModel.UserStyle? {
-        await shared.resolvedStyle(styleID: styleID, foregroundColorID: foregroundColorID)
+    static func resolvedStyle(
+        styleID: ThemeStyleID,
+        foregroundColorID: ColorID?,
+        linkColorID: ColorID? = nil
+    ) async -> ThemeModel.UserStyle? {
+        await shared.resolvedStyle(styleID: styleID, foregroundColorID: foregroundColorID, linkColorID: linkColorID)
     }
 
-    private func resolvedStyle(styleID: ThemeStyleID, foregroundColorID: ColorID?) -> ThemeModel.UserStyle? {
+    private func resolvedStyle(
+        styleID: ThemeStyleID,
+        foregroundColorID: ColorID?,
+        linkColorID: ColorID?
+    ) -> ThemeModel.UserStyle? {
         let key = ResolvedStyleCacheKey(
             themeVersion: themeVersion,
             styleID: styleID.rawValue,
-            foregroundColorID: foregroundColorID?.rawValue
+            foregroundColorID: foregroundColorID?.rawValue,
+            linkColorID: linkColorID?.rawValue
         )
         if let cached = styleCache[key] {
             return cached
@@ -84,6 +94,14 @@ extension ThemesManager {
         var resolvedStyle = themeModel?.styles[styleID.rawValue]
         if let foregroundColorID, let semanticForegroundColor = themeModel?.colors[foregroundColorID.rawValue] {
             resolvedStyle?.forground = semanticForegroundColor
+        }
+        if let linkColorID {
+            if let semanticLinkColor = themeModel?.colors[linkColorID.rawValue] {
+                resolvedStyle?.linkColor = semanticLinkColor
+            } else {
+                Logger(subsystem: "MobileTheme", category: "Theme")
+                    .error("Link color token not found: \(linkColorID.rawValue, privacy: .public)")
+            }
         }
 
         if let resolvedStyle {
@@ -97,4 +115,5 @@ private struct ResolvedStyleCacheKey: Hashable {
     let themeVersion: UInt64
     let styleID: String
     let foregroundColorID: String?
+    let linkColorID: String?
 }
