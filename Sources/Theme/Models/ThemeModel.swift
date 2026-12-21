@@ -70,8 +70,8 @@ public class ThemeModel {
         struct Shadow {
             var color: Appearance<Color>?
             var radius: CGFloat
-            var x: CGFloat
-            var y: CGFloat
+            var offsetX: CGFloat
+            var offsetY: CGFloat
         }
 
         static func create(
@@ -83,8 +83,8 @@ public class ThemeModel {
                 Shadow(
                     color: lookup.color($0.color),
                     radius: $0.radius ?? 0,
-                    x: $0.x ?? 0,
-                    y: $0.y ?? 0
+                    offsetX: $0.offsetX ?? 0,
+                    offsetY: $0.offsetY ?? 0
                 )
             }
             return .init(radius: borderStyle.radius, thickness: borderStyle.thickness, color: borderColor, shadow: shadow)

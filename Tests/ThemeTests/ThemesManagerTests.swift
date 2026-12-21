@@ -149,6 +149,9 @@ enum GeneratedStyleIDs {
         XCTAssertNotNil(style.font)
     }
 
+}
+
+extension ThemesManagerTests {
     func testGenerateModelFailsForMissingSemanticAlias() throws {
         let json = """
         {
@@ -242,13 +245,14 @@ enum GeneratedStyleIDs {
         {
             "schemaVersion": 1,
             "colors": { "shadow": "#000000" },
-            "borders": { "Card": { "shadow": { "color": "shadow", "radius": 4, "y": 2 } } }
+            "borders": { "Card": { "shadow": { "color": "shadow", "radius": 4, "x": 1, "y": 2 } } }
         }
         """
 
         let model = try ThemeModel.generateModel(Data(json.utf8))
         XCTAssertEqual(model.borders["Card"]?.shadow?.radius, 4)
-        XCTAssertEqual(model.borders["Card"]?.shadow?.y, 2)
+        XCTAssertEqual(model.borders["Card"]?.shadow?.offsetX, 1)
+        XCTAssertEqual(model.borders["Card"]?.shadow?.offsetY, 2)
     }
 
     func testGenerateModelFailsForCyclicAlias() throws {
@@ -316,6 +320,9 @@ enum GeneratedStyleIDs {
         XCTAssertNotNil(model.styles[ThemeStyleID("Label.Primary").rawValue])
     }
 
+}
+
+extension ThemesManagerTests {
     private static func semanticThemeData() -> Data {
         let json = """
         {
