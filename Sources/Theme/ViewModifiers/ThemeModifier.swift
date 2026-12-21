@@ -6,6 +6,7 @@
 //
 
 import SwiftUI
+import ThemeCore
 
 /// A modifier that applies a resolved theme style from the consolidated theme registry.
 public struct ThemeModifier: ViewModifier {
@@ -14,11 +15,13 @@ public struct ThemeModifier: ViewModifier {
     let linkColorID: ColorID?
     let viewState: ViewState
 
+    @Environment(\.themesManager) private var manager
     @State private var themeStyle: ThemeModel.UserStyle?
 
     public func body(content: Content) -> some View {
         let resolvedStyleID = styleID.appendingState(viewState)
         let taskID = ResolvedStyleTaskID(
+            managerID: ObjectIdentifier(manager),
             styleID: resolvedStyleID,
             foregroundColorID: foregroundColorID,
             linkColorID: linkColorID
@@ -26,11 +29,13 @@ public struct ThemeModifier: ViewModifier {
         let backGroundStyle = themeStyle?.background
         return content
             .task(id: taskID) {
-            themeStyle = await ThemesManager.resolvedStyle(
+                let style = await manager.resolvedStyle(
                 styleID: resolvedStyleID,
                 foregroundColorID: foregroundColorID,
                 linkColorID: linkColorID
             )
+                guard !Task.isCancelled else { return }
+                themeStyle = style
             }
             .theme(themeStyle?.font)
             .theme(.foreground(color: themeStyle?.forground))
@@ -43,6 +48,7 @@ public struct ThemeModifier: ViewModifier {
 }
 
 private struct ResolvedStyleTaskID: Hashable {
+    let managerID: ObjectIdentifier
     let styleID: ThemeStyleID
     let foregroundColorID: ColorID?
     let linkColorID: ColorID?

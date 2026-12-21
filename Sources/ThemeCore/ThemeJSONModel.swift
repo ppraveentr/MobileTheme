@@ -1,19 +1,18 @@
 //
 //  ThemeJSONStructure.swift
-//  Theme
+//  ThemeCore
 //
 //  Created by Praveen Prabhakar on 16/09/22.
 //
 
 import Foundation
-import SwiftUI
 
-struct ThemeJSONModel: Codable {
-    struct SemanticModel: Codable {
-        var shared: [String: String]?
-        var modes: [String: [String: String]]?
+public struct ThemeJSONModel: Codable {
+    public struct SemanticModel: Codable {
+        public var shared: [String: String]?
+        public var modes: [String: [String: String]]?
 
-        init(from decoder: Decoder) throws {
+        public init(from decoder: Decoder) throws {
             let container = try decoder.singleValueContainer()
             if let shared = try? container.decode([String: String].self) {
                 self.shared = shared
@@ -24,7 +23,7 @@ struct ThemeJSONModel: Codable {
             }
         }
 
-        func encode(to encoder: Encoder) throws {
+        public func encode(to encoder: Encoder) throws {
             var container = encoder.singleValueContainer()
             if let shared {
                 try container.encode(shared)
@@ -34,33 +33,33 @@ struct ThemeJSONModel: Codable {
         }
     }
 
-    struct FontModel: Codable {
-        var size: CGFloat?
+    public struct FontModel: Codable {
+        public var size: CGFloat?
         /// Based on ``Font/Weight``
-        var weight: String?
+        public var weight: String?
         /// Based on ``Font/TextStyle``
-        var styleName: String?
+        public var styleName: String?
     }
 
-    struct ColorModel: Codable {
-        var light: String
-        var dark: String?
+    public struct ColorModel: Codable {
+        public var light: String
+        public var dark: String?
     }
 
-    struct UserStyleModel: Codable {
-        var forgroundColor: String?
-        var linkColor: String?
-        var font: String?
-        var background: StyleBackgroundReferenceModel?
-        var border: String?
-        var alignment: AlignmentModel?
+    public struct UserStyleModel: Codable {
+        public var forgroundColor: String?
+        public var linkColor: String?
+        public var font: String?
+        public var background: StyleBackgroundReferenceModel?
+        public var border: String?
+        public var alignment: AlignmentModel?
     }
 
-    indirect enum StyleNode: Codable {
+    public indirect enum StyleNode: Codable {
         case style(UserStyleModel)
         case group([String: StyleNode])
 
-        init(from decoder: Decoder) throws {
+        public init(from decoder: Decoder) throws {
             let container = try decoder.singleValueContainer()
             if let group = try? container.decode([String: StyleNode].self) {
                 self = .group(group)
@@ -69,7 +68,7 @@ struct ThemeJSONModel: Codable {
             self = .style(try container.decode(UserStyleModel.self))
         }
 
-        func encode(to encoder: Encoder) throws {
+        public func encode(to encoder: Encoder) throws {
             var container = encoder.singleValueContainer()
             switch self {
             case let .style(style):
@@ -80,9 +79,9 @@ struct ThemeJSONModel: Codable {
         }
     }
 
-    struct StyleBackgroundReferenceModel: Codable {
-        var token: String?
-        var value: BackgroundModel?
+    public struct StyleBackgroundReferenceModel: Codable {
+        public var token: String?
+        public var value: BackgroundModel?
 
         init(token: String) {
             self.token = token
@@ -94,7 +93,7 @@ struct ThemeJSONModel: Codable {
             self.value = value
         }
 
-        init(from decoder: Decoder) throws {
+        public init(from decoder: Decoder) throws {
             let container = try decoder.singleValueContainer()
             if let token = try? container.decode(String.self) {
                 self.init(token: token)
@@ -103,7 +102,7 @@ struct ThemeJSONModel: Codable {
             self.init(value: try container.decode(BackgroundModel.self))
         }
 
-        func encode(to encoder: Encoder) throws {
+        public func encode(to encoder: Encoder) throws {
             var container = encoder.singleValueContainer()
             if let token {
                 try container.encode(token)
@@ -115,29 +114,29 @@ struct ThemeJSONModel: Codable {
         }
     }
 
-    struct BackgroundModel: Codable {
-        var color: String?
-        var ignoringSafeArea: Bool?
-        var gradient: GradientModel?
+    public struct BackgroundModel: Codable {
+        public var color: String?
+        public var ignoringSafeArea: Bool?
+        public var gradient: GradientModel?
     }
 
-    struct GradientModel: Codable {
-        var colors: [String]
-        var locations: [CGFloat]?
+    public struct GradientModel: Codable {
+        public var colors: [String]
+        public var locations: [CGFloat]?
     }
 
-    struct BorderModel: Codable {
-        var radius: [CGFloat]?
-        var thickness: CGFloat?
-        var color: String?
-        var shadow: ShadowModel?
+    public struct BorderModel: Codable {
+        public var radius: [CGFloat]?
+        public var thickness: CGFloat?
+        public var color: String?
+        public var shadow: ShadowModel?
     }
 
-    struct ShadowModel: Codable {
-        var color: String?
-        var radius: CGFloat?
-        var offsetX: CGFloat?
-        var offsetY: CGFloat?
+    public struct ShadowModel: Codable {
+        public var color: String?
+        public var radius: CGFloat?
+        public var offsetX: CGFloat?
+        public var offsetY: CGFloat?
 
         enum CodingKeys: String, CodingKey {
             case color, radius
@@ -146,36 +145,25 @@ struct ThemeJSONModel: Codable {
         }
     }
 
-    enum AlignmentModel: String, Codable {
+    public enum AlignmentModel: String, Codable {
         case left, center, right
-
-        var textAlignment: TextAlignment {
-            switch self {
-            case .left:
-                return .leading
-            case .center:
-                return .center
-            case .right:
-                return .trailing
-            }
-        }
     }
 
-    var version: String?
-    var schemaVersion: Int?
-    var themeId: String?
-    var namespace: String?
-    var palettes: [String: [String: [String: String]]]?
-    var semantic: SemanticModel?
-    var semanticOverrides: [String: [String: String]]?
-    var colors: [String: String]?
-    var backgrounds: [String: BackgroundModel]?
-    var borders: [String: BorderModel]?
-    var fonts: [String: FontModel]?
-    var styles: [String: StyleNode]?
+    public var version: String?
+    public var schemaVersion: Int?
+    public var themeId: String?
+    public var namespace: String?
+    public var palettes: [String: [String: [String: String]]]?
+    public var semantic: SemanticModel?
+    public var semanticOverrides: [String: [String: String]]?
+    public var colors: [String: String]?
+    public var backgrounds: [String: BackgroundModel]?
+    public var borders: [String: BorderModel]?
+    public var fonts: [String: FontModel]?
+    public var styles: [String: StyleNode]?
 }
 
-extension ThemeJSONModel {
+public extension ThemeJSONModel {
     func flattenedStyles() -> [String: UserStyleModel] {
         flatten(nodes: styles ?? [:], parentKey: nil)
     }

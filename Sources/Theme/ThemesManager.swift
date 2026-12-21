@@ -11,11 +11,15 @@ import SwiftUI
 
 public actor ThemesManager {
     public static let shared = ThemesManager()
+
     private var themeModel: ThemeModel?
-    private var styleCache: [ResolvedStyleCacheKey: ThemeModel.UserStyle] = [:]
+    private var styleCache = BoundedCache<ResolvedStyleCacheKey, ThemeModel.UserStyle>(capacity: 512)
     private var themeVersion: UInt64 = 0
 
-    private init() {}
+    /// Creates an isolated manager, e.g. for another brand, window, preview or test.
+    public init(cacheCapacity: Int = 512) {
+        styleCache = BoundedCache(capacity: cacheCapacity)
+    }
 
 /// Call this function to generate `ColorSchemeValue: ThemeModel`,
 /// For `light` and `dark` style from Data dictionary ofType`ThemeDic`
@@ -23,21 +27,39 @@ public actor ThemesManager {
 /// - Parameters:
 ///   - jsonData: `ColorSchemeValue<Data>` of json  for `light` and `dark` style
     public static func setupApplicationTheme(_ jsonData: Data) async throws {
-        let model = try ThemeModel.generateModel(jsonData)
-        await shared.setThemeModel(model)
+        try await shared.setup(jsonData)
+    }
+
+    /// Instance variant of ``setupApplicationTheme(_:)`` for isolated managers.
+    public func setup(_ jsonData: Data) throws {
+        setThemeModel(try ThemeModel.generateModel(jsonData))
     }
 
 /// Registers a module-owned theme payload into the consolidated application theme.
 /// Module styles are namespaced as `moduleNamespace.styleName` during registration.
 /// Generated module style IDs must use the same namespaced value.
     public static func register(_ module: ThemeModuleProviding) async throws {
-        let currentModel = await shared.themeModel ?? ThemeModel()
-        let moduleModel = try ThemeModel.generateModel(module.themeData, fallbackModel: currentModel)
-        let namespace = module.namespace.isEmpty
-            ? (moduleModel.namespace ?? module.namespace)
-            : module.namespace
-        try currentModel.merge(moduleModel, namespace: namespace)
-        await shared.setThemeModel(currentModel)
+        try await shared.register(namespace: module.namespace, themeData: module.themeData)
+    }
+
+    /// Composes a new model snapshot; the live model is only replaced if every step succeeds.
+    public func register(namespace: String, themeData: Data) throws {
+        let currentModel = themeModel ?? ThemeModel()
+        let moduleModel = try ThemeModel.generateModel(themeData, fallbackModel: currentModel)
+        let namespace = namespace.isEmpty ? (moduleModel.namespace ?? namespace) : namespace
+        let composed = currentModel.copy()
+        try composed.merge(moduleModel, namespace: namespace)
+        themeModel = composed
+        let prefix = "\(namespace)."
+        if namespace.isEmpty {
+            styleCache.removeAll()
+        } else {
+            styleCache.removeAll {
+                $0.styleID.hasPrefix(prefix)
+                    || ($0.foregroundColorID?.hasPrefix(prefix) ?? false)
+                    || ($0.linkColorID?.hasPrefix(prefix) ?? false)
+            }
+        }
     }
 
     private func setThemeModel(_ model: ThemeModel) {
@@ -79,10 +101,10 @@ extension ThemesManager {
         await shared.resolvedStyle(styleID: styleID, foregroundColorID: foregroundColorID, linkColorID: linkColorID)
     }
 
-    private func resolvedStyle(
+    func resolvedStyle(
         styleID: ThemeStyleID,
         foregroundColorID: ColorID?,
-        linkColorID: ColorID?
+        linkColorID: ColorID? = nil
     ) -> ThemeModel.UserStyle? {
         let key = ResolvedStyleCacheKey(
             themeVersion: themeVersion,
@@ -90,7 +112,7 @@ extension ThemesManager {
             foregroundColorID: foregroundColorID?.rawValue,
             linkColorID: linkColorID?.rawValue
         )
-        if let cached = styleCache[key] {
+        if let cached = styleCache.value(for: key) {
             return cached
         }
 
@@ -108,7 +130,7 @@ extension ThemesManager {
         }
 
         if let resolvedStyle {
-            styleCache[key] = resolvedStyle
+            styleCache.insert(resolvedStyle, for: key)
         }
         return resolvedStyle
     }

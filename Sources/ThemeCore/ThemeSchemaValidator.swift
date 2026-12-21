@@ -1,21 +1,21 @@
 //
 //  ThemeSchemaValidator.swift
-//  Theme
+//  ThemeCore
 //
 
 import Foundation
 
-struct ThemeSchemaError: LocalizedError, Equatable {
-    let issues: [String]
+public struct ThemeSchemaError: LocalizedError, Equatable {
+    public let issues: [String]
 
-    var errorDescription: String? {
+    public var errorDescription: String? {
         "Theme JSON failed schema validation:\n" + issues.map { "- \($0)" }.joined(separator: "\n")
     }
 }
 
 /// Validates the structure of every theme JSON payload (types and allowed keys)
 /// before it is decoded. Mirrors `Resources/theme.schema.json`.
-final class ThemeSchemaValidator {
+public final class ThemeSchemaValidator {
     private var issues = [String]()
     private typealias JSON = [String: Any]
 
@@ -27,7 +27,9 @@ final class ThemeSchemaValidator {
     private static let backgroundKeys: Set<String> = ["color", "ignoringSafeArea", "gradient"]
     private static let alignments: Set<String> = ["left", "center", "right"]
 
-    func validate(_ data: Data) throws {
+    public init() {}
+
+    public func validate(_ data: Data) throws {
         let object: Any
         do {
             object = try JSONSerialization.jsonObject(with: data)

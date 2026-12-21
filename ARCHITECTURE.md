@@ -64,16 +64,16 @@ the `@StyleValue` / `@ColorValue` wrappers remain available for existing APIs.
 - `ThemesManager` is a Swift `actor` (not a `@MainActor` class). All public
   entry points (`setupApplicationTheme`, `register`, `style`, `color`, `font`,
   `resolvedStyle`) are `async` and hop through actor isolation.
-- `ThemeModifier` resolves styles with `.task(id:)` + `await` rather than
-  `DispatchQueue.main.async`, keyed on `(styleID, foregroundColorID, linkColorID)` so a
-  style change only re-triggers resolution when the identity actually changes.
+- `ThemeModifier` resolves styles with `.task(id:)` + `await`, keyed on the
+  manager, style, foreground, and link color, so switching managers also
+  re-triggers resolution.
 
 ## Lookup and Caching
 - Base style and color lookups are dictionary-based (`O(1)`).
-- `ThemesManager` includes an in-memory cache for resolved style variants:
+- `ThemesManager` includes a bounded least-recently-used cache for resolved style variants:
   - key: `themeVersion + styleID + foregroundColorID + linkColorID`
-  - invalidated on theme setup/register updates (`themeVersion` incremented,
-    cache cleared).
+  - setup clears the cache; module registration invalidates entries that use
+    the module namespace (or clears the cache for an empty namespace).
 
 ## Module Composition
 - `ThemeModuleProviding` supports feature/module theme payloads (`namespace` +
@@ -92,6 +92,12 @@ the `@StyleValue` / `@ColorValue` wrappers remain available for existing APIs.
   `ThemeModel.Lookup(primary: moduleModel, fallback: baseModel)`.
 
 ## Scalability Notes
+- `ThemeValidator` statically checks a payload (unknown token refs, alias
+  cycles, light/dark parity) and returns every issue at once. Modules pass
+  published base tokens via `ExternalTokens` for style references; color aliases
+  must resolve within their own payload, just as at runtime.
+- Run `swift run theme-cli validate Theme.json` to validate a theme, or add
+  `--base Theme.json` when validating a module against a base theme.
 - Keep JSON semantic and tokenized to avoid duplicated style declarations.
 - Generate typed constants per module/brand to keep APIs manageable.
 - Add build-time validation and token governance for large multi-team systems.

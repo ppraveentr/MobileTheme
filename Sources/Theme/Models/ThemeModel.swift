@@ -6,6 +6,7 @@
 //
 
 import SwiftUI
+import ThemeCore
 
 enum ThemeMergeError: LocalizedError, Equatable {
     case duplicateStyle(String)
@@ -117,6 +118,19 @@ public class ThemeModel {
                 }
             )
         }
+    }
+
+    func copy() -> ThemeModel {
+        let model = ThemeModel()
+        model.themeId = themeId
+        model.schemaVersion = schemaVersion
+        model.namespace = namespace
+        model.colors = colors
+        model.backgrounds = backgrounds
+        model.borders = borders
+        model.fonts = fonts
+        model.styles = styles
+        return model
     }
 
     func merge(_ moduleModel: ThemeModel, namespace: String) throws {
