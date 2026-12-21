@@ -20,15 +20,7 @@ struct ContentView: View {
             }
             .navigationTitle("Mobile Theme")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Toggle(isOn: $isLightMode) {
-                        Image(systemName: isLightMode ? "sun.max.fill" : "moon.fill")
-                    }
-                    .toggleStyle(.button)
-                    .accessibilityLabel("Light mode")
-                }
-            }
+            .colorSchemeToggle()
         }
         .modifier(ColorSchemeModifier(isLightMode: $isLightMode))
     }

@@ -46,5 +46,6 @@ struct ExamplePage<Content: View>: View {
             .padding(20)
         }
         .navigationTitle(title)
+        .colorSchemeToggle()
     }
 }
