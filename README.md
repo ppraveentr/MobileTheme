@@ -64,7 +64,8 @@ try await ThemesManager.setupApplicationTheme(themeData)
 
 Generated style APIs expose typed `ThemeStyleID` constants and bind them to
 dot-syntax style members, while `.style(...)` remains usable with a typed
-identifier directly:
+identifier directly. The example APIs are checked-in Swift; this package does
+not yet include an automatic generator.
 ```swift
 extension SemanticStyle where Colors == CoreTheme.ColorSet {
     static var labelPrimary: Self { .style(CoreTheme.Styles.labelPrimary) }
@@ -124,10 +125,47 @@ try await ThemesManager.register(JSONThemeModuleProvider(themeData: accountTheme
 ### Architecture
 - See [ARCHITECTURE.md](ARCHITECTURE.md) for model, resolution pipeline, caching, and module namespacing details.
 
+### Development and validation
+
+Run the macOS package tests and validate the example themes:
+
+```sh
+swift test
+swift run theme-cli validate ExampleApp/ExampleApp/Resources/Theme.json
+swift run theme-cli validate --base ExampleApp/ExampleApp/Resources/Theme.json \
+  ExampleApp/ExampleApp/Resources/AccountTheme.json
+swiftlint lint
+```
+
+Tests use Swift Testing. Suites that use the shared theme manager run under a
+serialized parent suite so they cannot interfere with each other.
+
+SwiftLint uses the repository configuration, including `warning_threshold: 1`.
+Keep its rules and threshold in place; fix findings rather than disabling rules
+to pass a build.
+
+The root Xcode workspace opens the example app and does not expose the package
+test scheme. To run the package's iOS simulator tests, create an isolated package
+view with links to the current source, then use an available simulator ID:
+
+```sh
+ROOT="$PWD"
+PACKAGE_DIR="$(mktemp -d)"
+ln -s "$ROOT/Package.swift" "$ROOT/Sources" "$ROOT/Tests" "$PACKAGE_DIR/"
+(
+  cd "$PACKAGE_DIR"
+  xcodebuild test -scheme MobileTheme-Package \
+    -destination "platform=iOS Simulator,id=SIMULATOR_ID"
+)
+```
+
+Replace `SIMULATOR_ID` with an ID from `xcrun simctl list devices available`.
+CI tests Xcode 27.3 and retains Xcode 26.6 compatibility coverage. The 26.6
+job skips `ThemeTests/SharedThemeTests/StyleSnapshotTests` because snapshot hashes can vary by
+simulator OS; the 27.3 job runs them.
+
 ### TODO (Enterprise Scale)
-- Add build-time theme validation (missing refs, cycles, deprecated tokens).
-- Generate typed theme APIs per module/brand to avoid monolithic constants.
+- Add a build-tool plugin and generated typed theme APIs per module/brand.
+- Add deprecated-token validation and token governance.
 - Support incremental/lazy loading of module theme payloads.
 - Add optional precompiled theme artifacts for faster startup.
-- Evolve cache strategy (bounded cache size and scoped invalidation).
-- Introduce token governance (versioning, deprecation, migration tooling).

@@ -18,23 +18,27 @@ struct ExCardView: View {
                     .padding(20)
                     .style(.cardSolid)
             }
-            ExampleSection("Gradient background") {
-                VStack(spacing: 24) {
-                    Text("Card.Gradient: gradient from semantic tokens")
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(20)
-                        .style(.cardGradient)
-                    Text("Card.InlineGradient: tokens, hex and locations")
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(20)
-                        .style(.cardInlineGradient)
-                }
-            }
+            gradientSection
             ExampleSection("Border and shadow") {
                 Text("Card.Shadow: outlined border with shadow")
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(20)
                     .style(.cardShadow)
+            }
+        }
+    }
+
+    private var gradientSection: some View {
+        ExampleSection("Gradient background") {
+            VStack(spacing: 24) {
+                Text("Card.Gradient: gradient from semantic tokens")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(20)
+                    .style(.cardGradient)
+                Text("Card.InlineGradient: tokens, hex and locations")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(20)
+                    .style(.cardInlineGradient)
             }
         }
     }

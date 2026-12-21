@@ -43,7 +43,11 @@ do {
 let failed = report.values.contains { !$0.isEmpty }
 if jsonOutput {
     let data = try JSONSerialization.data(withJSONObject: report, options: [.prettyPrinted, .sortedKeys])
-    print(String(decoding: data, as: UTF8.self))
+    guard let output = String(data: data, encoding: .utf8) else {
+        fputs("error: could not encode JSON output as UTF-8\n", stderr)
+        exit(2)
+    }
+    print(output)
 } else {
     for (file, issues) in report.sorted(by: { $0.key < $1.key }) {
         print(issues.isEmpty ? "OK   \(file)" : "FAIL \(file)")

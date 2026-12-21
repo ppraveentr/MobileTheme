@@ -94,26 +94,8 @@ struct ThemeResolver: ThemeResolving {
     private func resolveColors(_ payload: ThemeJSONModel, mode: ThemeMode) throws -> [String: Appearance<Color>] {
         var tokens = payload.colors ?? [:]
 
-        if let palettes = payload.palettes {
-            guard let modePalette = palettes[mode.rawValue] else {
-                throw ThemeResolutionError.missingPalette(mode.rawValue)
-            }
-            for (paletteName, scale) in modePalette {
-                for (step, value) in scale {
-                    tokens["palette.\(paletteName).\(step)"] = value
-                }
-            }
-        }
-
-        if let semantic = payload.semantic {
-            if let sharedSemantic = semantic.shared {
-                tokens.merge(sharedSemantic) { _, semanticValue in semanticValue }
-            } else if let modeSemantic = semantic.modes?[mode.rawValue] {
-                tokens.merge(modeSemantic) { _, semanticValue in semanticValue }
-            } else if semantic.modes != nil {
-                throw ThemeResolutionError.missingPalette(mode.rawValue)
-            }
-        }
+        try mergePaletteColors(payload, mode: mode, tokens: &tokens)
+        try mergeSemanticColors(payload, mode: mode, tokens: &tokens)
 
         if let modeOverrides = payload.semanticOverrides?[mode.rawValue] {
             tokens.merge(modeOverrides) { _, semanticValue in semanticValue }
@@ -132,6 +114,37 @@ struct ThemeResolver: ThemeResolving {
             resolvedColors[key] = color
         }
         return resolvedColors
+    }
+
+    private func mergePaletteColors(
+        _ payload: ThemeJSONModel,
+        mode: ThemeMode,
+        tokens: inout [String: String]
+    ) throws {
+        guard let palettes = payload.palettes else { return }
+        guard let modePalette = palettes[mode.rawValue] else {
+            throw ThemeResolutionError.missingPalette(mode.rawValue)
+        }
+        for (paletteName, scale) in modePalette {
+            for (step, value) in scale {
+                tokens["palette.\(paletteName).\(step)"] = value
+            }
+        }
+    }
+
+    private func mergeSemanticColors(
+        _ payload: ThemeJSONModel,
+        mode: ThemeMode,
+        tokens: inout [String: String]
+    ) throws {
+        guard let semantic = payload.semantic else { return }
+        if let sharedSemantic = semantic.shared {
+            tokens.merge(sharedSemantic) { _, semanticValue in semanticValue }
+        } else if let modeSemantic = semantic.modes?[mode.rawValue] {
+            tokens.merge(modeSemantic) { _, semanticValue in semanticValue }
+        } else if semantic.modes != nil {
+            throw ThemeResolutionError.missingPalette(mode.rawValue)
+        }
     }
 
     private func resolveToken(_ key: String, tokens: [String: String], resolving: Set<String>) throws -> String {
