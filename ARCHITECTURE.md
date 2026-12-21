@@ -14,7 +14,7 @@
 - **Styles**: nested component style tree flattened to dot-path keys (for example, `Label.Primary`).
 
 ## Resolution Pipeline
-1. Decode JSON into `ThemeJSONModel`.
+1. Validate JSON structure, then decode it into `ThemeJSONModel`.
 2. Resolve palette + semantic aliases per mode into concrete colors.
 3. Build `ThemeModel` dictionaries (`colors`, `backgrounds`, `borders`, `fonts`, `styles`).
 4. For light mode setup, merge dark colors into `Appearance` values.
@@ -44,8 +44,8 @@ Usage:
 The optional JSON `linkColor` and typed link override resolve independently of
 the foreground and are applied as a SwiftUI tint. Generated
 `SemanticColorReference` members bind link overrides to the style's color set.
-The IDs are declared in generated Swift, allowing call sites to refer to a
-named typed value instead of spelling the token string. `SemanticStyle` and
+The example IDs are declared in checked-in Swift, allowing call sites to refer
+to a named typed value instead of spelling the token string. `SemanticStyle` and
 the `@StyleValue` / `@ColorValue` wrappers remain available for existing APIs.
 
 ### Common building blocks
@@ -61,12 +61,14 @@ the `@StyleValue` / `@ColorValue` wrappers remain available for existing APIs.
 - Border is semantic-only at style level (`UserStyleModel.border` token); no inline `background.border`.
 
 ## Concurrency
-- `ThemesManager` is a Swift `actor` (not a `@MainActor` class). All public
-  entry points (`setupApplicationTheme`, `register`, `style`, `color`, `font`,
-  `resolvedStyle`) are `async` and hop through actor isolation.
+- `ThemesManager` is a Swift `actor` (not a `@MainActor` class). Public setup
+  and registration calls respect actor isolation; style and token lookup helpers
+  are internal.
 - `ThemeModifier` resolves styles with `.task(id:)` + `await`, keyed on the
   manager, style, foreground, and link color, so switching managers also
   re-triggers resolution.
+- `.themesManager(_:)` injects an isolated manager; views default to the shared
+  manager when none is injected.
 
 ## Lookup and Caching
 - Base style and color lookups are dictionary-based (`O(1)`).
@@ -98,6 +100,9 @@ the `@StyleValue` / `@ColorValue` wrappers remain available for existing APIs.
   must resolve within their own payload, just as at runtime.
 - Run `swift run theme-cli validate Theme.json` to validate a theme, or add
   `--base Theme.json` when validating a module against a base theme.
+- CI validates example payloads with the CLI. There is no build-tool plugin or
+  automatic typed API generator in this package yet; example typed IDs are
+  checked-in Swift.
 - Keep JSON semantic and tokenized to avoid duplicated style declarations.
-- Generate typed constants per module/brand to keep APIs manageable.
-- Add build-time validation and token governance for large multi-team systems.
+- Future work includes generated per-module constants, plugin-based validation,
+  and token governance.

@@ -16,23 +16,27 @@ The design system must support:
 - Reusable, strongly typed SwiftUI components
 - Incremental migration of existing screens
 
+Light/dark resolution, schema and token validation, the `theme-cli` validator,
+actor-isolated managers, bounded caching, and manager environment injection are
+implemented. Increased contrast, remote/disk loading, an observable store,
+component-state contracts, a build-tool plugin, and typed API generation are
+design goals, not existing APIs. The examples below that discuss those goals are
+proposals; do not assume they are already available.
+
 ---
 
 ## Non-negotiable architecture
 
-Follow this pipeline exactly:
+Use the implemented pipeline:
 
 ```text
 Module Theme.json names tokens
-→ build-tool plugin validates bundled JSON
-→ generated typed style IDs + module theme provider
-→ Decodable payload structs for runtime or remote payloads
-→ validation + alias resolver
-→ concrete resolved Swift types
-→ protocol-backed consolidated theme/style registry
-→ observable theme manager/store
-→ SwiftUI environment or existing style modifier
-→ components render semantic styles through typed style IDs
+→ optional theme-cli validation in development and CI
+→ schema validation and Decodable payload
+→ alias resolution into concrete theme styles
+→ ThemesManager actor and namespaced module registration
+→ SwiftUI environment and style modifier
+→ components render typed styles
 ```
 
 ### Rules
@@ -52,18 +56,21 @@ Module Theme.json names tokens
 
 ## Module theme architecture
 
-Each feature module may own its own theme payload. The module payload is validated at build time and converted into generated Swift, while the core theme package remains responsible for resolution, registration, fallback behavior, and SwiftUI application.
+Each feature module may own a theme payload. Validate it with `theme-cli`,
+using `--base` when it references base tokens. Typed IDs in the example app
+are checked-in Swift; the package does not yet include a code generator or
+build-tool plugin. The core theme package handles runtime validation,
+resolution, registration, and base-theme fallback for module references.
 
 ```text
 FeatureModule/Theme.json
-→ ThemeCompiler build-tool plugin
-→ FeatureThemeStyles.generated.swift
-→ FeatureThemeProvider.generated.swift
+→ theme-cli validate --base BaseTheme.json FeatureModule/Theme.json
+→ checked-in typed style IDs + module theme provider
 → ThemesManager.register(featureThemeProvider)
 → consolidated style lookup by ThemeStyleID
 ```
 
-Generated style IDs are the only supported style references in SwiftUI code:
+Prefer typed style IDs in SwiftUI code:
 
 ```swift
 public enum AccountThemeStyles {
@@ -76,14 +83,14 @@ Module providers must register into the core manager before their views render:
 
 ```swift
 public struct AccountThemeProvider: ThemeModuleProviding {
-    public let namespace = "account"
+    public static let namespace = "account"
     public let themeData: Data
 }
 
-try ThemesManager.register(AccountThemeProvider(themeData: generatedThemeData))
+try await ThemesManager.register(AccountThemeProvider(themeData: themeData))
 ```
 
-The manager namespaces module-local style keys as `namespace.styleName` when it consolidates module styles. Generated IDs must use that same namespaced value. Do not allow feature modules to install independent theme managers or bypass the consolidated registry.
+The manager namespaces module-local style keys as `namespace.styleName` when it consolidates module styles. Typed IDs must use that same namespaced value. Use the shared manager by default; isolated managers injected with `.themesManager(_:)` are supported for cases such as separate brands, windows, previews, and tests.
 
 ---
 
@@ -132,7 +139,7 @@ typography.body
 typography.button.label
 ```
 
-### 3. Component tokens
+### 3. Component tokens (design goal)
 
 Component tokens describe a specific component part, variant, and state. They normally reference semantic tokens.
 
@@ -203,23 +210,12 @@ Use one stable semantic contract. Shared semantic mappings reference the active 
       "text.secondary": "{palette.neutral.300}"
     }
   },
-  "components": {
-    "button": {
-      "primary": {
-        "container": {
-          "default": "{action.primary.background}",
-          "pressed": "{action.primary.backgroundPressed}",
-          "disabled": "{surface.disabled}"
-        },
-        "label": {
-          "default": "{action.primary.foreground}",
-          "disabled": "{text.disabled}"
-        },
-        "radius": "{radius.control}",
-        "minHeight": "{size.control.md}",
-        "horizontalPadding": "{space.control.md}",
-        "font": "{typography.button.label}"
-      }
+  "fonts": {
+    "body": { "styleName": "body" }
+  },
+  "styles": {
+    "Label": {
+      "Primary": { "font": "body", "forgroundColor": "text.primary" }
     }
   }
 }
@@ -229,8 +225,9 @@ Use one stable semantic contract. Shared semantic mappings reference the active 
 
 - Use semantic aliases such as `"{text.primary}"`, not duplicated raw hex values in component definitions.
 - Every remote payload must include `schemaVersion`, `themeId`, and an optional payload version or ETag.
-- Component types, variants, elements, and states are controlled values.
-- Unknown component variants or required missing values must fail validation.
+- `components` and component-state contracts are not supported by the current
+  schema; express current component styles in `styles`.
+- For future component contracts, validate unknown variants and missing values.
 - Optional values may use documented fallback rules.
 - Do not allow arbitrary screen-level keys to create unreviewed visual styles.
 
@@ -238,7 +235,7 @@ Use one stable semantic contract. Shared semantic mappings reference the active 
 
 ## Dark mode and contrast
 
-### Theme mode selection
+### Theme mode selection (proposed preference and contrast support)
 
 Support these preferences:
 
@@ -255,7 +252,8 @@ enum ThemeMode: String, Codable, Sendable {
 }
 ```
 
-Resolve the active mode in this order:
+When preference and contrast support are implemented, resolve the active mode
+in this order:
 
 1. User preference of `.light` or `.dark` wins.
 2. A `.system` preference uses SwiftUI `colorScheme`.
@@ -275,6 +273,9 @@ Resolve the active mode in this order:
 ---
 
 ## Swift types and protocol contracts
+
+The following protocol examples are proposed component contracts, not current
+package APIs.
 
 Protocols define semantic capability. Payload structs mirror JSON. Resolved structs conform to protocols.
 
@@ -357,7 +358,8 @@ Do not make payload structs conform to UI-facing style protocols unless they are
 
 ## Resolver requirements
 
-Create a dedicated resolver, separate from the loader and separate from SwiftUI views.
+The package already has a `ThemeResolver` for light/dark theme resolution. The
+following protocol and contrast/component requirements describe future work.
 
 ```swift
 protocol ThemeResolving {
@@ -388,7 +390,10 @@ Use a diagnostics result for development builds that identifies missing paths, i
 
 ## Loader and cache requirements
 
-Use a repository. Do not place loading or cache logic in a SwiftUI view.
+The current implementation has a bounded in-memory resolved-style cache, but no
+disk/remote repository or last-known-good payload loader. The following
+repository and cache requirements are future design goals. Do not place
+loading or cache logic in a SwiftUI view.
 
 ```text
 ThemeStore
@@ -435,7 +440,9 @@ Cache raw validated JSON payloads. Optionally cache a serialized resolved repres
 
 ## Observable environment delivery
 
-The observable store is a delivery mechanism, not the JSON source of truth.
+The current `.themesManager(_:)` modifier injects a `ThemesManager` actor.
+The observable store below is a proposed delivery mechanism, not an existing API
+or the JSON source of truth.
 
 ```swift
 @Observable
@@ -589,6 +596,12 @@ Validate, when applicable:
 ---
 
 ## Testing requirements
+
+Run `swift test`, `swiftlint lint`, and the CLI and iOS simulator checks
+documented in `README.md`. Preserve `warning_threshold: 1` and existing
+SwiftLint rules; fix findings instead of disabling rules to pass a build.
+The contrast, remote-loading, and component-state tests below apply when those
+capabilities are implemented.
 
 ### Unit tests
 
