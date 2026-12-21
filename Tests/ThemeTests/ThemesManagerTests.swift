@@ -93,6 +93,36 @@ enum GeneratedStyleIDs {
         XCTAssertNotNil(color)
     }
 
+    func testRegisterModulePrefersNonemptyProviderNamespace() async throws {
+        let moduleData = Data(
+            """
+            {
+                "schemaVersion": 1,
+                "themeId": "vendor-module",
+                "namespace": "vendor",
+                "styles": {
+                    "Label": {
+                        "Primary": { "forgroundColor": "text.primary" }
+                    }
+                },
+                "colors": {
+                    "text.primary": "#000000"
+                }
+            }
+            """.utf8
+        )
+
+        try await ThemesManager.setupApplicationTheme(Data("{}".utf8))
+        try await ThemesManager.register(TestThemeModule(themeData: moduleData))
+
+        let style = await ThemesManager.style(ThemeStyleID("account.Label.Primary"))
+        XCTAssertNotNil(style)
+        let color = await ThemesManager.color(ColorID("account.text.primary"))
+        XCTAssertNotNil(color)
+        let payloadNamespacedStyle = await ThemesManager.style(ThemeStyleID("vendor.Label.Primary"))
+        XCTAssertNil(payloadNamespacedStyle)
+    }
+
     func testStyleModifierAcceptsTypedStyleIDAndColorOverride() {
         let styleID = GeneratedStyleIDs.labelPrimary
         let styledView = Text("Primary").style(styleID)
@@ -314,6 +344,21 @@ extension ThemesManagerTests {
             XCTAssertTrue(issues.contains("$.borders.Card.shadow.radius: expected a number"))
             XCTAssertTrue(issues.contains { $0.hasPrefix("$.styles.Label.Base.alignment") })
         }
+    }
+
+    func testStyleGroupCanUseStylePropertyName() throws {
+        let json = """
+        {
+            "styles": {
+                "Card": {
+                    "background": { "alignment": "center" }
+                }
+            }
+        }
+        """
+
+        let model = try ThemeModel.generateModel(Data(json.utf8))
+        XCTAssertEqual(model.styles["Card.background"]?.alignment, .center)
     }
 
     func testGenerateModelResolvesBorderShadow() throws {

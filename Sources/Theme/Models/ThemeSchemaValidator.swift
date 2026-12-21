@@ -130,9 +130,7 @@ final class ThemeSchemaValidator {
             issues.append("\(path): expected an object")
             return
         }
-        let allObjects = dict.values.allSatisfy { $0 is JSON }
-        let isGroup = allObjects && (dict.isEmpty || !Set(dict.keys).isSubset(of: Self.styleKeys))
-        if isGroup {
+        if isStyleGroup(dict) {
             for (name, child) in dict { styleNode(child, "\(path).\(name)") }
             return
         }
@@ -149,6 +147,15 @@ final class ThemeSchemaValidator {
         if let bg = dict["background"], !(bg is String) {
             background(bg, "\(path).background")
         }
+    }
+
+    private func isStyleGroup(_ dict: JSON) -> Bool {
+        guard let data = try? JSONSerialization.data(withJSONObject: dict),
+              let node = try? JSONDecoder().decode(ThemeJSONModel.StyleNode.self, from: data),
+              case .group = node else {
+            return false
+        }
+        return true
     }
 
     // MARK: Primitives
