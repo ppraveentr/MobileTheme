@@ -1,5 +1,5 @@
 //
-//  ThemeAlignment+Extension.swift
+//  ThemeJSONModel.AlignmentModel+Extension.swift
 //  Theme
 //
 

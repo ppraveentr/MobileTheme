@@ -92,15 +92,7 @@ public struct ThemeValidator {
         var result = [String: [String: String]]()
         for mode in modes {
             var tokens = payload.colors ?? [:]
-            if let palettes = payload.palettes {
-                if let modePalette = palettes[mode] {
-                    for (name, scale) in modePalette {
-                        for (step, value) in scale { tokens["palette.\(name).\(step)"] = value }
-                    }
-                } else {
-                    issues.append(.init(kind: .missingMode, location: "palettes", message: "No palette for mode '\(mode)'."))
-                }
-            }
+            collectPaletteTokens(payload, mode: mode, tokens: &tokens, issues: &issues)
             if let semantic = payload.semantic {
                 if let shared = semantic.shared {
                     shared.forEach { tokens[$0] = $1 }
@@ -114,6 +106,22 @@ public struct ThemeValidator {
             result[mode] = tokens
         }
         return result
+    }
+
+    private func collectPaletteTokens(
+        _ payload: ThemeJSONModel,
+        mode: String,
+        tokens: inout [String: String],
+        issues: inout [ThemeValidationIssue]
+    ) {
+        guard let palettes = payload.palettes else { return }
+        guard let modePalette = palettes[mode] else {
+            issues.append(.init(kind: .missingMode, location: "palettes", message: "No palette for mode '\(mode)'."))
+            return
+        }
+        for (name, scale) in modePalette {
+            for (step, value) in scale { tokens["palette.\(name).\(step)"] = value }
+        }
     }
 
     private func aliasIssues(_ tokens: [String: String], mode: String) -> [ThemeValidationIssue] {

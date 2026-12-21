@@ -22,6 +22,13 @@ struct ExTextView: View {
                 Text("Text 'Blue' in LightMode and 'Red' in DarkMode")
                     .style(.labelBrand.textBrand)
             }
+            additionalSections
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var additionalSections: some View {
+        Group {
             section("Alignment, border and background token") {
                 Text("Label.Primary: centered text")
                     .padding()
@@ -34,7 +41,6 @@ struct ExTextView: View {
                     .style(.labelRich.textNeutral.link(.textBrand))
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {

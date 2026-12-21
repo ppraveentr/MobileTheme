@@ -51,20 +51,8 @@ public final class ThemeSchemaValidator {
         string(root["namespace"], "$.namespace")
         integer(root["schemaVersion"], "$.schemaVersion")
 
-        object(root["palettes"], "$.palettes") { modes in
-            for (mode, palette) in modes {
-                object(palette, "$.palettes.\(mode)") { groups in
-                    for (group, tokens) in groups {
-                        stringMap(tokens, "$.palettes.\(mode).\(group)")
-                    }
-                }
-            }
-        }
-        object(root["semantic"], "$.semantic") { semantic in
-            // Either a shared token map or a map of per-mode token maps.
-            if semantic.values.allSatisfy({ $0 is String }) { return }
-            for (mode, tokens) in semantic { stringMap(tokens, "$.semantic.\(mode)") }
-        }
+        validatePalettes(root["palettes"])
+        validateSemantic(root["semantic"])
         object(root["semanticOverrides"], "$.semanticOverrides") { modes in
             for (mode, tokens) in modes { stringMap(tokens, "$.semanticOverrides.\(mode)") }
         }
@@ -80,6 +68,28 @@ public final class ThemeSchemaValidator {
         }
         object(root["styles"], "$.styles") { nodes in
             for (name, node) in nodes { styleNode(node, "$.styles.\(name)") }
+        }
+    }
+
+    private func validatePalettes(_ value: Any?) {
+        object(value, "$.palettes") { modes in
+            for (mode, palette) in modes {
+                object(palette, "$.palettes.\(mode)") { groups in
+                    for (group, tokens) in groups {
+                        stringMap(tokens, "$.palettes.\(mode).\(group)")
+                    }
+                }
+            }
+        }
+    }
+
+    private func validateSemantic(_ value: Any?) {
+        object(value, "$.semantic") { semantic in
+            // Either a shared token map or a map of per-mode token maps.
+            if semantic.values.allSatisfy({ $0 is String }) {
+                return
+            }
+            for (mode, tokens) in semantic { stringMap(tokens, "$.semantic.\(mode)") }
         }
     }
 
@@ -113,18 +123,21 @@ public final class ThemeSchemaValidator {
             if let flag = dict["ignoringSafeArea"], !isBool(flag) {
                 issues.append("\(path).ignoringSafeArea: expected a boolean")
             }
-            object(dict["gradient"], "\(path).gradient") { gradient in
-                checkKeys(gradient, allowed: ["colors", "locations"],
-                          path: "\(path).gradient")
-                if let colors = gradient["colors"] {
-                    if let list = colors as? [Any], list.allSatisfy({ $0 is String }) {} else {
-                        issues.append("\(path).gradient.colors: expected an array of strings")
-                    }
-                } else {
-                    issues.append("\(path).gradient.colors: required")
+            gradient(dict["gradient"], "\(path).gradient")
+        }
+    }
+
+    private func gradient(_ value: Any?, _ path: String) {
+        object(value, path) { gradient in
+            checkKeys(gradient, allowed: ["colors", "locations"], path: path)
+            if let colors = gradient["colors"] {
+                if let list = colors as? [Any], list.allSatisfy({ $0 is String }) {} else {
+                    issues.append("\(path).colors: expected an array of strings")
                 }
-                numberArray(gradient["locations"], "\(path).gradient.locations")
+            } else {
+                issues.append("\(path).colors: required")
             }
+            numberArray(gradient["locations"], "\(path).locations")
         }
     }
 
@@ -168,7 +181,9 @@ public final class ThemeSchemaValidator {
     }
 
     private func containsStyleNode(_ dict: JSON) -> Bool {
-        if !dict.isEmpty && Set(dict.keys).isSubset(of: Self.styleKeys) { return true }
+        if !dict.isEmpty && Set(dict.keys).isSubset(of: Self.styleKeys) {
+            return true
+        }
         return dict.values.contains { value in
             guard let child = value as? JSON else { return false }
             return containsStyleNode(child)

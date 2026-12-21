@@ -208,9 +208,7 @@ final class StyleSnapshotTests: XCTestCase {
                     "borderSuccess": "{palette.status.success}"
                 }
             },
-            "fonts": {
-                "title": { "styleName": "title" }
-            },
+            "fonts": { "title": { "styleName": "title" } },
             "borders": {
                 "cardSuccess": {
                     "color": "borderSuccess",
@@ -219,15 +217,11 @@ final class StyleSnapshotTests: XCTestCase {
                 }
             },
             "styles": {
-                "Label.Base": {
-                    "font": "title"
-                },
+                "Label.Base": { "font": "title" },
                 "Label.Primary": {
                     "font": "title",
                     "border": "cardSuccess",
-                    "background": {
-                        "color": "surfaceSelected"
-                    }
+                    "background": { "color": "surfaceSelected" }
                 }
             }
         }

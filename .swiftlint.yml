@@ -33,8 +33,6 @@ file_name:
   prefix_pattern: ""
   suffix_pattern: "(Extension|Theme)?|\\+.*"
 
-warning_threshold: 1
-
 custom_rules:
   no_break_with_label:
     regex: "[ ]+break [A-z0-9]+"
