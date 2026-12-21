@@ -24,6 +24,7 @@ final class ThemeSchemaValidator {
         "semanticOverrides", "colors", "backgrounds", "borders", "fonts", "styles"
     ]
     private static let styleKeys: Set<String> = ["forgroundColor", "linkColor", "font", "background", "border", "alignment"]
+    private static let backgroundKeys: Set<String> = ["color", "ignoringSafeArea", "gradient"]
     private static let alignments: Set<String> = ["left", "center", "right"]
 
     func validate(_ data: Data) throws {
@@ -150,12 +151,26 @@ final class ThemeSchemaValidator {
     }
 
     private func isStyleGroup(_ dict: JSON) -> Bool {
-        guard let data = try? JSONSerialization.data(withJSONObject: dict),
-              let node = try? JSONDecoder().decode(ThemeJSONModel.StyleNode.self, from: data),
-              case .group = node else {
-            return false
+        guard dict.isEmpty || dict.values.allSatisfy({ $0 is JSON }) else { return false }
+        guard Set(dict.keys).isSubset(of: Self.styleKeys) else { return true }
+        return dict.contains { key, value in
+            guard let child = value as? JSON else { return false }
+            if key == "background", Set(child.keys).isSubset(of: Self.backgroundKeys) {
+                return child.values.contains { value in
+                    guard let nested = value as? JSON else { return false }
+                    return containsStyleNode(nested)
+                }
+            }
+            return isStyleGroup(child) || Set(child.keys).isSubset(of: Self.styleKeys)
         }
-        return true
+    }
+
+    private func containsStyleNode(_ dict: JSON) -> Bool {
+        if !dict.isEmpty && Set(dict.keys).isSubset(of: Self.styleKeys) { return true }
+        return dict.values.contains { value in
+            guard let child = value as? JSON else { return false }
+            return containsStyleNode(child)
+        }
     }
 
     // MARK: Primitives

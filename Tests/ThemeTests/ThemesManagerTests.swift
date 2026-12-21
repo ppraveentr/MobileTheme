@@ -93,12 +93,10 @@ enum GeneratedStyleIDs {
         XCTAssertNotNil(color)
     }
 
-    func testRegisterModulePrefersNonemptyProviderNamespace() async throws {
+    func testRegisterModulePrefersProviderNamespaceOverPayloadNamespace() async throws {
         let moduleData = Data(
             """
             {
-                "schemaVersion": 1,
-                "themeId": "vendor-module",
                 "namespace": "vendor",
                 "styles": {
                     "Label": {
@@ -116,11 +114,92 @@ enum GeneratedStyleIDs {
         try await ThemesManager.register(TestThemeModule(themeData: moduleData))
 
         let style = await ThemesManager.style(ThemeStyleID("account.Label.Primary"))
-        XCTAssertNotNil(style)
         let color = await ThemesManager.color(ColorID("account.text.primary"))
-        XCTAssertNotNil(color)
         let payloadNamespacedStyle = await ThemesManager.style(ThemeStyleID("vendor.Label.Primary"))
+        XCTAssertNotNil(style)
+        XCTAssertNotNil(color)
         XCTAssertNil(payloadNamespacedStyle)
+    }
+
+    func testStyleGroupNameCanMatchStyleProperty() throws {
+        let json = """
+        {
+            "fonts": { "body": { "styleName": "body" } },
+            "styles": {
+                "Card": {
+                    "background": { "font": "body" }
+                }
+            }
+        }
+        """
+
+        let model = try ThemeModel.generateModel(Data(json.utf8))
+
+        XCTAssertNotNil(model.styles["Card.background"]?.font)
+    }
+
+    func testNestedStyleGroupNamesCanMatchBackgroundProperties() throws {
+        let json = """
+        {
+            "fonts": { "body": { "styleName": "body" } },
+            "styles": {
+                "Card": {
+                    "background": { "color": { "font": "body" } }
+                },
+                "Panel": {
+                    "background": { "gradient": { "colors": { "font": "body" } } }
+                }
+            }
+        }
+        """
+
+        let model = try ThemeModel.generateModel(Data(json.utf8))
+
+        XCTAssertNotNil(model.styles["Card.background.color"]?.font)
+        XCTAssertNotNil(model.styles["Panel.background.gradient.colors"]?.font)
+    }
+
+    func testInlineBackgroundGradientStillRequiresColors() throws {
+        let json = #"{"styles":{"Card":{"background":{"gradient":{}}}}}"#
+
+        XCTAssertThrowsError(try ThemeModel.generateModel(Data(json.utf8))) { error in
+            let issues = (error as? ThemeSchemaError)?.issues ?? []
+            XCTAssertTrue(issues.contains("$.styles.Card.background.gradient.colors: required"))
+        }
+    }
+
+    func testInlineBackgroundGradientStillValidates() throws {
+        let json = ##"{"styles":{"Card":{"background":{"gradient":{"colors":["#000000","#FFFFFF"]}}}}}"##
+
+        XCTAssertNoThrow(try ThemeSchemaValidator().validate(Data(json.utf8)))
+    }
+
+    func testMisspelledStylePropertyReportsPropertyPath() throws {
+        let json = """
+        {
+            "styles": {
+                "Label": {
+                    "Primary": {
+                        "foregroundColor": "text.primary"
+                    }
+                }
+            }
+        }
+        """
+
+        XCTAssertThrowsError(try ThemeModel.generateModel(Data(json.utf8))) { error in
+            let issues = (error as? ThemeSchemaError)?.issues ?? []
+            XCTAssertTrue(issues.contains("$.styles.Label.Primary.foregroundColor: unknown key"))
+        }
+    }
+
+    func testObjectValuedStylePropertyIsNotMisclassifiedAsAGroup() throws {
+        let json = #"{"styles":{"Label":{"Primary":{"font":{"size":12}}}}}"#
+
+        XCTAssertThrowsError(try ThemeModel.generateModel(Data(json.utf8))) { error in
+            let issues = (error as? ThemeSchemaError)?.issues ?? []
+            XCTAssertTrue(issues.contains("$.styles.Label.Primary.font: expected a string"))
+        }
     }
 
     func testStyleModifierAcceptsTypedStyleIDAndColorOverride() {
