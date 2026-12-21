@@ -22,38 +22,10 @@ struct ExTextView: View {
                 Text("Text 'Blue' in LightMode and 'Red' in DarkMode")
                     .style(.labelBrand.textBrand)
             }
-            section("Background color, border, alignment") {
-                Text("Label.Primary: background token, border and centered text")
+            section("Alignment, border and background token") {
+                Text("Label.Primary: centered text")
                     .padding()
                     .style(.labelPrimary.textNeutral)
-                Text("Card.Solid: background color only")
-                    .padding()
-                    .style(.cardSolid)
-            }
-            section("Gradient background") {
-                Text("Card.Gradient: gradient from semantic tokens")
-                    .padding()
-                    .frame(maxWidth: .infinity)
-                    .style(.cardGradient)
-                Text("Card.InlineGradient: tokens, hex and locations")
-                    .padding()
-                    .frame(maxWidth: .infinity)
-                    .style(.cardInlineGradient)
-            }
-            section("Border shadow") {
-                Text("Card.Shadow: outlined border with shadow")
-                    .padding()
-                    .frame(maxWidth: .infinity)
-                    .style(.cardShadow)
-            }
-            section("Module namespace: account") {
-                Text("account.Label.Base")
-                    .style(.accountLabelBase)
-                Text("account.Label.Primary")
-                    .padding()
-                    .style(.accountLabelPrimary.textNeutral)
-                Text("account.Label.Brand")
-                    .style(.accountLabelBrand.textBrand)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

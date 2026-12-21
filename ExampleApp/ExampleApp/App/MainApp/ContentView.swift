@@ -13,9 +13,10 @@ struct ContentView: View {
 
     var body: some View {
         NavigationView {
-            ScrollView {
-                ExTextView()
-                    .padding(20)
+            List {
+                NavigationLink("Text") { ExamplePage(title: "Text") { ExTextView() } }
+                NavigationLink("Card") { ExamplePage(title: "Card") { ExCardView() } }
+                NavigationLink("Module (account)") { ExamplePage(title: "Module") { ExModuleView() } }
             }
             .navigationTitle("Mobile Theme")
             .navigationBarTitleDisplayMode(.inline)
