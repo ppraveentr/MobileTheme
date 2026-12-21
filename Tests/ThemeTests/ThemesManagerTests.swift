@@ -138,6 +138,42 @@ enum GeneratedStyleIDs {
         XCTAssertNotNil(model.styles["Card.background"]?.font)
     }
 
+    func testNestedStyleGroupNamesCanMatchBackgroundProperties() throws {
+        let json = """
+        {
+            "fonts": { "body": { "styleName": "body" } },
+            "styles": {
+                "Card": {
+                    "background": { "color": { "font": "body" } }
+                },
+                "Panel": {
+                    "background": { "gradient": { "colors": { "font": "body" } } }
+                }
+            }
+        }
+        """
+
+        let model = try ThemeModel.generateModel(Data(json.utf8))
+
+        XCTAssertNotNil(model.styles["Card.background.color"]?.font)
+        XCTAssertNotNil(model.styles["Panel.background.gradient.colors"]?.font)
+    }
+
+    func testInlineBackgroundGradientStillRequiresColors() throws {
+        let json = #"{"styles":{"Card":{"background":{"gradient":{}}}}}"#
+
+        XCTAssertThrowsError(try ThemeModel.generateModel(Data(json.utf8))) { error in
+            let issues = (error as? ThemeSchemaError)?.issues ?? []
+            XCTAssertTrue(issues.contains("$.styles.Card.background.gradient.colors: required"))
+        }
+    }
+
+    func testInlineBackgroundGradientStillValidates() throws {
+        let json = ##"{"styles":{"Card":{"background":{"gradient":{"colors":["#000000","#FFFFFF"]}}}}}"##
+
+        XCTAssertNoThrow(try ThemeSchemaValidator().validate(Data(json.utf8)))
+    }
+
     func testMisspelledStylePropertyReportsPropertyPath() throws {
         let json = """
         {

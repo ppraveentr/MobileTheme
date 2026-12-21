@@ -156,9 +156,20 @@ final class ThemeSchemaValidator {
         return dict.contains { key, value in
             guard let child = value as? JSON else { return false }
             if key == "background", Set(child.keys).isSubset(of: Self.backgroundKeys) {
-                return false
+                return child.values.contains { value in
+                    guard let nested = value as? JSON else { return false }
+                    return containsStyleNode(nested)
+                }
             }
             return isStyleGroup(child) || Set(child.keys).isSubset(of: Self.styleKeys)
+        }
+    }
+
+    private func containsStyleNode(_ dict: JSON) -> Bool {
+        if !dict.isEmpty && Set(dict.keys).isSubset(of: Self.styleKeys) { return true }
+        return dict.values.contains { value in
+            guard let child = value as? JSON else { return false }
+            return containsStyleNode(child)
         }
     }
 
