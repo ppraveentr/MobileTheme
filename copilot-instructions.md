@@ -600,6 +600,8 @@ Validate, when applicable:
 Run `swift test`, `swiftlint lint`, and the CLI and iOS simulator checks
 documented in `README.md`. Preserve `warning_threshold: 1` and existing
 SwiftLint rules; fix findings instead of disabling rules to pass a build.
+Use Swift Testing for package tests. Keep tests that mutate `ThemesManager.shared`
+under the serialized `SharedThemeTests` suite to avoid cross-suite interference.
 The contrast, remote-loading, and component-state tests below apply when those
 capabilities are implemented.
 

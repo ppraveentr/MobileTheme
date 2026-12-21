@@ -11,8 +11,8 @@ defaults:
     shell: bash
 
 jobs:
-  stable:
-    name: Xcode 26.6 (stable)
+  compatibility:
+    name: Xcode 26.6 (compatibility)
     runs-on: macos-26
     steps:
     - uses: actions/checkout@v4
@@ -32,18 +32,24 @@ jobs:
         PACKAGE_DIR=$(mktemp -d "${RUNNER_TEMP}/mobiletheme-package.XXXXXX")
         ln -s "$GITHUB_WORKSPACE/Package.swift" "$GITHUB_WORKSPACE/Sources" "$GITHUB_WORKSPACE/Tests" "$PACKAGE_DIR/"
         cd "$PACKAGE_DIR"
-        xcodebuild test -scheme MobileTheme-Package -destination "platform=iOS Simulator,id=$DEVICE" -skip-testing:ThemeTests/StyleSnapshotTests 2>&1 | tail -n 100
+        xcodebuild test -scheme MobileTheme-Package -destination "platform=iOS Simulator,id=$DEVICE" -skip-testing:ThemeTests/SharedThemeTests/StyleSnapshotTests 2>&1 | tail -n 100
 
-  beta:
-    name: Xcode 27 (beta)
+  current:
+    name: Xcode 27.3
     runs-on: xcode-27
-    continue-on-error: true
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
     steps:
     - uses: actions/checkout@v4
     - name: Xcode version
       run: xcodebuild -version
     - name: Build and test (macOS)
       run: swift test 2>&1 | tail -n 200
+    - name: Validate example themes
+      run: |
+        R=ExampleApp/ExampleApp/Resources
+        swift run theme-cli validate $R/Theme.json
+        swift run theme-cli validate --base $R/Theme.json $R/AccountTheme.json
     - name: Test (iOS simulator)
       run: |
         DEVICE=$(xcrun simctl list devices available --json | python3 -c 'import json, sys; print(next(device["udid"] for devices in json.load(sys.stdin)["devices"].values() for device in devices if device["name"].startswith("iPhone") and device["isAvailable"]))')

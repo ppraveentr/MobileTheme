@@ -137,6 +137,9 @@ swift run theme-cli validate --base ExampleApp/ExampleApp/Resources/Theme.json \
 swiftlint lint
 ```
 
+Tests use Swift Testing. Suites that use the shared theme manager run under a
+serialized parent suite so they cannot interfere with each other.
+
 SwiftLint uses the repository configuration, including `warning_threshold: 1`.
 Keep its rules and threshold in place; fix findings rather than disabling rules
 to pass a build.
@@ -157,8 +160,9 @@ ln -s "$ROOT/Package.swift" "$ROOT/Sources" "$ROOT/Tests" "$PACKAGE_DIR/"
 ```
 
 Replace `SIMULATOR_ID` with an ID from `xcrun simctl list devices available`.
-The stable CI job skips `ThemeTests/StyleSnapshotTests` because snapshot hashes
-can vary by simulator OS; its beta job runs them.
+CI tests Xcode 27.3 and retains Xcode 26.6 compatibility coverage. The 26.6
+job skips `ThemeTests/SharedThemeTests/StyleSnapshotTests` because snapshot hashes can vary by
+simulator OS; the 27.3 job runs them.
 
 ### TODO (Enterprise Scale)
 - Add a build-tool plugin and generated typed theme APIs per module/brand.

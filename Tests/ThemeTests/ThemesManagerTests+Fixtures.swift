@@ -1,5 +1,7 @@
 import Foundation
 
+typealias ThemesManagerTests = SharedThemeTests.ThemesManagerTests
+
 extension ThemesManagerTests {
     static func semanticThemeData() -> Data {
         let json = """
