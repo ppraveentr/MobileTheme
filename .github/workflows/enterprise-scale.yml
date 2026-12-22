@@ -19,7 +19,7 @@ jobs:
     - name: Select Xcode
       run: sudo xcode-select -s /Applications/Xcode_26.6.app
     - name: Build and test (macOS)
-run: set -o pipefail; swift test 2>&1 | tail -n 200
+      run: set -o pipefail; swift test 2>&1 | tail -n 200
     - name: Validate example themes
       run: |
         R=ExampleApp/ExampleApp/Resources
