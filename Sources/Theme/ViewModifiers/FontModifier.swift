@@ -15,6 +15,7 @@ public struct FontModifier: ViewModifier {
         self.themeValue = themeValue
     }
 
+    /// Applies the active mode's configured font when one is available.
     public func body(content: Content) -> some View {
         Group {
             if themeValue != nil {

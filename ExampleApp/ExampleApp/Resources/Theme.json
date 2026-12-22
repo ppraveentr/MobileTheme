@@ -7,10 +7,12 @@
             "neutral": {
                 "0": "#FFFFFF",
                 "50": "#F0F2F5",
-                "900": "#000000"
+                "900": "#000000",
+                "950": "#000000"
             },
             "brand": {
-                "600": "#2673DD"
+                "600": "#2673DD",
+                "link": "#0755B8"
             },
             "status": {
                 "success": "#44CC77"
@@ -23,11 +25,13 @@
             "neutral": {
                 "0": "#FFFFFF",
                 "50": "#222222",
+                "300": "#80999999",
                 "900": "#121212",
                 "950": "#000000"
             },
             "brand": {
-                "600": "#EE2C4A"
+                "600": "#EE2C4A",
+                "link": "#8AB4F8"
             },
             "status": {
                 "success": "#309053"
@@ -38,21 +42,21 @@
         }
     },
     "semantic": {
-        "light": {
-            "surfaceCanvas": "{palette.neutral.50}",
-            "surfaceRaised": "{palette.neutral.0}",
-            "surfaceSelected": "{palette.accent.100}",
-            "textNeutral": "{palette.neutral.900}",
-            "textBrand": "{palette.brand.600}",
-            "borderSuccess": "{palette.status.success}"
-        },
+        "surfaceCanvas": "{palette.neutral.50}",
+        "surfaceRaised": "{palette.neutral.0}",
+        "surfaceSelected": "{palette.accent.100}",
+        "textNeutral": "{palette.neutral.900}",
+        "textBrand": "{palette.brand.600}",
+        "textLink": "{palette.brand.link}",
+        "borderSuccess": "{palette.status.success}",
+        "shadowDefault": "{palette.neutral.900}",
+        "gradientStart": "{palette.brand.600}",
+        "gradientEnd": "{palette.accent.100}"
+    },
+    "semanticOverrides": {
         "dark": {
-            "surfaceCanvas": "{palette.neutral.900}",
-            "surfaceRaised": "{palette.neutral.50}",
-            "surfaceSelected": "{palette.accent.100}",
             "textNeutral": "{palette.neutral.0}",
-            "textBrand": "{palette.brand.600}",
-            "borderSuccess": "{palette.status.success}"
+            "shadowDefault": "{palette.neutral.300}"
         }
     },
     "fonts": {
@@ -64,12 +68,28 @@
             "color": "borderSuccess",
             "radius": [10, 0, 0, 10],
             "thickness": 2
+        },
+        "cardShadow": {
+            "radius": [12, 12, 12, 12],
+            "shadow": { "color": "shadowDefault", "radius": 8, "x": 0, "y": 4 }
+        },
+        "cardOutlinedShadow": {
+            "color": "borderSuccess",
+            "radius": [12, 12, 12, 12],
+            "thickness": 2,
+            "shadow": { "color": "shadowDefault", "radius": 6, "x": 2, "y": 3 }
         }
     },
     "backgrounds": {
         "cardSelected": {
             "color": "surfaceSelected",
             "ignoringSafeArea": false
+        },
+        "cardGradient": {
+            "gradient": { "colors": ["gradientStart", "gradientEnd"] }
+        },
+        "cardInlineGradient": {
+            "gradient": { "colors": ["#FF9500", "gradientStart", "#5856D6"], "locations": [0, 0.5, 1] }
         }
     },
     "styles": {
@@ -85,6 +105,38 @@
             },
             "Brand": {
                 "font": "body"
+            },
+            "Rich": {
+                "font": "body",
+                "forgroundColor": "textNeutral",
+                "linkColor": "textLink"
+            }
+        },
+        "Button": {
+            "Primary": {
+                "font": "title"
+            }
+        },
+        "Card": {
+            "Solid": {
+                "font": "body",
+                "background": "cardSelected"
+            },
+            "Gradient": {
+                "font": "title",
+                "forgroundColor": "textNeutral",
+                "background": "cardGradient",
+                "border": "cardShadow"
+            },
+            "InlineGradient": {
+                "font": "title",
+                "background": "cardInlineGradient"
+            },
+            "Shadow": {
+                "font": "body",
+                "forgroundColor": "textNeutral",
+                "background": "cardSelected",
+                "border": "cardOutlinedShadow"
             }
         }
     }

@@ -6,10 +6,12 @@
 //
 
 import SwiftUI
-import XCTest
+import Testing
+import Theme
 
-final class ColorTests: XCTestCase {
-    func testHexColor() throws {
-        XCTAssertNotNil(Color(hex: "#EE4B2B"), "Should generate valid color from hex string")
+@Suite
+struct ColorTests {
+    @Test func testHexColor() throws {
+        #expect(Color(hex: "#EE4B2B") == Color(.sRGB, red: 238.0 / 255, green: 75.0 / 255, blue: 43.0 / 255))
     }
 }

@@ -11,6 +11,7 @@ public struct BorderStyleModifier: ViewModifier {
     var themeValue: ThemeModel.StyleBorder?
     @Environment(\.colorScheme) var colorScheme
 
+    /// Clips and outlines the content using the resolved border and shadow.
     public func body(content: Content) -> some View {
 		if themeValue != nil {
 			let shape = generateShape()
@@ -18,9 +19,11 @@ public struct BorderStyleModifier: ViewModifier {
 				content
                     .clipShape(shape)
                     .background(shape.stroke(color, lineWidth: thickness))
+                    .modifier(BorderShadowModifier(shadow: themeValue?.shadow))
 			} else {
 				content
 					.clipShape(shape)
+                    .modifier(BorderShadowModifier(shadow: themeValue?.shadow))
 			}
 		} else {
 			content
@@ -56,8 +59,26 @@ private extension BorderStyleModifier {
         RectCorner.corners(themeValue?.radius)
     }
 
+    /// Creates the platform-neutral shape used for clipping and stroking.
     func generateShape() -> BezierPathShape {
         BezierPathShape(radius: radius, corners: corners)
+    }
+}
+
+private struct BorderShadowModifier: ViewModifier {
+    let shadow: ThemeModel.StyleBorder.Shadow?
+    @Environment(\.colorScheme) private var colorScheme
+
+    @ViewBuilder
+    /// Applies a resolved shadow while leaving shadowless content unchanged.
+    func body(content: Content) -> some View {
+        if let shadow, let color = shadow.color {
+            content
+                .compositingGroup()
+                .shadow(color: color.value(colorScheme), radius: shadow.radius, x: shadow.offsetX, y: shadow.offsetY)
+        } else {
+            content
+        }
     }
 }
 

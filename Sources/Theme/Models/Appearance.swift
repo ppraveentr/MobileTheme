@@ -17,6 +17,7 @@ public struct Appearance<T> {
         self.dark = dark
     }
 
+    /// Returns the dark value for dark mode, falling back to light when absent.
     public func value(_ colorScheme: ColorScheme) -> T {
         colorScheme == .light ? light : optionalDark
     }

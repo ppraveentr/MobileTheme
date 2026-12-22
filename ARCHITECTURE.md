@@ -14,7 +14,7 @@
 - **Styles**: nested component style tree flattened to dot-path keys (for example, `Label.Primary`).
 
 ## Resolution Pipeline
-1. Decode JSON into `ThemeJSONModel`.
+1. Validate JSON structure, then decode it into `ThemeJSONModel`.
 2. Resolve palette + semantic aliases per mode into concrete colors.
 3. Build `ThemeModel` dictionaries (`colors`, `backgrounds`, `borders`, `fonts`, `styles`).
 4. For light mode setup, merge dark colors into `Appearance` values.
@@ -22,60 +22,35 @@
    `ThemeModel.Lookup` (module-first, falling back to a base model when set).
 
 ## Style Application API
-Two ways to define generated, typed style access. Both resolve through the
-same `View.style(_:)` overloads and `ThemesManager` lookup path, and both are
-backed by the same `@StyleValue` / `@ColorValue` property wrappers — the
-difference is purely where the generated static member is declared.
-
-### 1. Leading-dot static members on `SemanticStyle` (preferred)
-Declare generated members as static members on `SemanticStyle`, constrained
-by `where Colors == ...`. This lets call sites use SwiftUI's implicit-member
-(leading-dot) syntax without any namespacing type prefix, which keeps call
-sites shortest and reads closest to a native SwiftUI modifier:
+Generated style APIs expose typed `ThemeStyleID` constants and bind them to
+dot-syntax `SemanticStyle` members. `View.style(_:)` still accepts a
+`ThemeStyleID` or `StyleToken` directly, so typed IDs and semantic foreground
+overrides share the same lookup path:
 ```swift
-extension SemanticStyle where Colors == CoreTheme.SemanticColors {
-    @StyleValue("Label.Base")
-    static var labelBase: Self
+extension SemanticStyle where Colors == CoreTheme.ColorSet {
+    static var labelBase: Self { .style(CoreTheme.Styles.labelBase) }
+}
 
-    @StyleValue(module: AccountThemeProvider.self, "Label.Primary")
-    static var accountLabelPrimary: Self
+enum CoreThemeColors {
+    static let textNeutral = ColorID("textNeutral")
 }
 ```
 Usage:
 ```swift
 .style(.labelBase)
-.style(.labelPrimary.textNeutral)   // chained semantic color override
+.style(.labelPrimary.textNeutral)
+.style(.labelRich.textNeutral.link(.textBrand))
 ```
-This works because `SemanticStyle.subscript(dynamicMember:)` returns `Self`
-(not `StyleSelectionValue`), so a chained implicit-member expression still
-type-checks against the generic `style<Colors>(_:)` view modifier overload.
-
-Prefer this pattern for new generated code and new components. Use it unless
-a call site specifically benefits from an explicit, fully-qualified name (see
-below).
-
-### 2. Enum-namespaced (`@StyleValue` / `@ColorValue`) — alternative
-If you don't want to add an `extension SemanticStyle where Colors == ...`
-per color set (for example, to avoid widening `SemanticStyle`'s public
-static-member surface, or because you want call sites to read with an
-explicit, self-documenting name instead of a bare leading dot), declare the
-same wrapper inside a plain enum instead:
-```swift
-enum AppSemanticStyle {
-    @StyleValue("Label.Primary")
-    static var labelPrimary: SemanticStyle<SemanticColors>
-}
-```
-Usage: `.style(AppSemanticStyle.labelPrimary)`.
-
-Choose this option when a named, fully-qualified reference is preferred over
-the shorthand leading-dot form — the underlying wrapper, resolution, and
-caching behavior are identical either way.
+The optional JSON `linkColor` and typed link override resolve independently of
+the foreground and are applied as a SwiftUI tint. Generated
+`SemanticColorReference` members bind link overrides to the style's color set.
+The example IDs are declared in checked-in Swift, allowing call sites to refer
+to a named typed value instead of spelling the token string. `SemanticStyle` and
+the `@StyleValue` / `@ColorValue` wrappers remain available for existing APIs.
 
 ### Common building blocks
-- `StyleValue<Colors>` / `ColorValue` property wrappers back both patterns.
-- Module/brand codegen uses `ThemeModuleProviding.namespace` directly in
-  wrappers, e.g. `@StyleValue(module: AccountThemeProvider.self, "Label.Primary")`.
+- `StyleValue<Colors>` / `ColorValue` property wrappers support legacy
+  `SemanticStyle` APIs.
 - `SemanticStyle.style(_:)` / `.style(module:_:)` static builders construct a
   selection from a raw key; `StyleValue.wrappedValue` calls into these.
 - Views apply style via:
@@ -86,23 +61,27 @@ caching behavior are identical either way.
 - Border is semantic-only at style level (`UserStyleModel.border` token); no inline `background.border`.
 
 ## Concurrency
-- `ThemesManager` is a Swift `actor` (not a `@MainActor` class). All public
-  entry points (`setupApplicationTheme`, `register`, `style`, `color`, `font`,
-  `resolvedStyle`) are `async` and hop through actor isolation.
-- `ThemeModifier` resolves styles with `.task(id:)` + `await` rather than
-  `DispatchQueue.main.async`, keyed on `(styleID, foregroundColorID)` so a
-  style change only re-triggers resolution when the identity actually changes.
+- `ThemesManager` is a Swift `actor` (not a `@MainActor` class). Public setup
+  and registration calls respect actor isolation; style and token lookup helpers
+  are internal.
+- `ThemeModifier` resolves styles with `.task(id:)` + `await`, keyed on the
+  manager, style, foreground, and link color, so switching managers also
+  re-triggers resolution.
+- `.themesManager(_:)` injects an isolated manager; views default to the shared
+  manager when none is injected.
 
 ## Lookup and Caching
 - Base style and color lookups are dictionary-based (`O(1)`).
-- `ThemesManager` includes an in-memory cache for resolved style variants:
-  - key: `themeVersion + styleID + foregroundColorID`
-  - invalidated on theme setup/register updates (`themeVersion` incremented,
-    cache cleared).
+- `ThemesManager` includes a bounded least-recently-used cache for resolved style variants:
+  - key: `themeVersion + styleID + foregroundColorID + linkColorID`
+  - setup clears the cache; module registration invalidates entries that use
+    the module namespace (or clears the cache for an empty namespace).
 
 ## Module Composition
 - `ThemeModuleProviding` supports feature/module theme payloads (`namespace` +
   `themeData`).
+- `JSONThemeModuleProvider` reads its module namespace from the theme JSON
+  payload, avoiding a duplicated namespace literal in the provider.
 - `ThemesManager.register(_:)` generates the module's `ThemeModel` with the
   current base model as fallback, then merges it into the app theme.
 - Namespacing (`namespace.styleName`, `namespace.colorName`, etc.) prevents key
@@ -115,6 +94,15 @@ caching behavior are identical either way.
   `ThemeModel.Lookup(primary: moduleModel, fallback: baseModel)`.
 
 ## Scalability Notes
+- `ThemeValidator` statically checks a payload (unknown token refs, alias
+  cycles, light/dark parity) and returns every issue at once. Modules pass
+  published base tokens via `ExternalTokens` for style references; color aliases
+  must resolve within their own payload, just as at runtime.
+- Run `swift run theme-cli validate Theme.json` to validate a theme, or add
+  `--base Theme.json` when validating a module against a base theme.
+- CI validates example payloads with the CLI. There is no build-tool plugin or
+  automatic typed API generator in this package yet; example typed IDs are
+  checked-in Swift.
 - Keep JSON semantic and tokenized to avoid duplicated style declarations.
-- Generate typed constants per module/brand to keep APIs manageable.
-- Add build-time validation and token governance for large multi-team systems.
+- Future work includes generated per-module constants, plugin-based validation,
+  and token governance.

@@ -6,6 +6,7 @@
 //
 
 import SwiftUI
+import ThemeCore
 
 enum ThemeMergeError: LocalizedError, Equatable {
     case duplicateStyle(String)
@@ -21,6 +22,7 @@ enum ThemeMergeError: LocalizedError, Equatable {
 public class ThemeModel {
     var themeId: String?
     var schemaVersion: Int?
+    var namespace: String?
     var colors = [String: Appearance<Color>]()
     var backgrounds = [String: StyleBackground]()
     var borders = [String: StyleBorder]()
@@ -29,6 +31,7 @@ public class ThemeModel {
 
     struct UserStyle {
         var forground: Appearance<Color>?
+        var linkColor: Appearance<Color>?
         var background: StyleBackground?
         var font: Appearance<Font>?
         var border: StyleBorder?
@@ -44,6 +47,7 @@ public class ThemeModel {
             return primary.colors[key] ?? fallback?.colors[key]
         }
 
+        /// Resolves a named background from the module before consulting the base theme.
         func background(_ key: String?) -> StyleBackground? {
             guard let key else { return nil }
             return primary.backgrounds[key] ?? fallback?.backgrounds[key]
@@ -64,21 +68,44 @@ public class ThemeModel {
         var radius: [CGFloat]?
         var thickness: CGFloat?
         var color: Appearance<Color>?
+        var shadow: Shadow?
 
+        struct Shadow {
+            var color: Appearance<Color>?
+            var radius: CGFloat
+            var offsetX: CGFloat
+            var offsetY: CGFloat
+        }
+
+        /// Resolves border references and supplies zero-valued shadow defaults.
         static func create(
             _ borderStyle: ThemeJSONModel.BorderModel,
             lookup: Lookup
         ) -> StyleBorder {
             let borderColor = lookup.color(borderStyle.color)
-            return .init(radius: borderStyle.radius, thickness: borderStyle.thickness, color: borderColor)
+            let shadow = borderStyle.shadow.map {
+                Shadow(
+                    color: lookup.color($0.color),
+                    radius: $0.radius ?? 0,
+                    offsetX: $0.offsetX ?? 0,
+                    offsetY: $0.offsetY ?? 0
+                )
+            }
+            return .init(radius: borderStyle.radius, thickness: borderStyle.thickness, color: borderColor, shadow: shadow)
         }
     }
 
     public struct StyleBackground {
         var color: Appearance<Color>?
         var ignoringSafeArea: Bool?
-        var gradient: ThemeJSONModel.GradientModel?
+        var gradient: Gradient?
 
+        struct Gradient {
+            var colors: [Appearance<Color>]
+            var locations: [CGFloat]?
+        }
+
+        /// Resolves a background color and optional gradient into renderable values.
         static func create(
             _ backgroundStyle: ThemeJSONModel.BackgroundModel,
             lookup: Lookup
@@ -87,11 +114,16 @@ public class ThemeModel {
             return .init(
                 color: bgLight,
                 ignoringSafeArea: backgroundStyle.ignoringSafeArea,
-                gradient: backgroundStyle.gradient
+                gradient: backgroundStyle.gradient.flatMap { gradient in
+                    let colors = gradient.colors.compactMap { lookup.color($0) ?? Color.style($0) }
+                    guard colors.count == gradient.colors.count else { return nil }
+                    return Gradient(colors: colors, locations: gradient.locations)
+                }
             )
         }
     }
 
+    /// Rejects duplicate styles before applying any module values.
     func merge(_ moduleModel: ThemeModel, namespace: String) throws {
         let qualifiedStyles = moduleModel.styles.reduce(into: [String: UserStyle]()) { dictionary, entry in
             dictionary[qualified(entry.key, namespace: namespace)] = entry.value
@@ -100,6 +132,11 @@ public class ThemeModel {
             throw ThemeMergeError.duplicateStyle(duplicateStyleID)
         }
 
+        apply(moduleModel, namespace: namespace, qualifiedStyles: qualifiedStyles)
+    }
+
+    /// Inserts module tokens under their qualified keys after duplicate checks succeed.
+    private func apply(_ moduleModel: ThemeModel, namespace: String, qualifiedStyles: [String: UserStyle]) {
         moduleModel.colors.forEach { colors[qualified($0.key, namespace: namespace)] = $0.value }
         moduleModel.backgrounds.forEach { backgrounds[qualified($0.key, namespace: namespace)] = $0.value }
         moduleModel.borders.forEach { borders[qualified($0.key, namespace: namespace)] = $0.value }
@@ -107,6 +144,7 @@ public class ThemeModel {
         qualifiedStyles.forEach { styles[$0] = $1 }
     }
 
+    /// Prefixes a token once, while preserving already-qualified and global keys.
     private func qualified(_ key: String, namespace: String) -> String {
         guard !namespace.isEmpty, !key.hasPrefix("\(namespace).") else { return key }
         return "\(namespace).\(key)"
@@ -115,12 +153,19 @@ public class ThemeModel {
 
 /// Generate ``ThemeModel`` based on `json Data`
 extension ThemeModel {
+    /// Validates, decodes, and resolves JSON into a mode-aware runtime model.
     static func generateModel(_ jsonData: Data, mode: ThemeMode = .light, fallbackModel: ThemeModel? = nil) throws -> ThemeModel {
+        try ThemeSchemaValidator().validate(jsonData)
         let theme = try JSONDecoder().decode(ThemeJSONModel.self, from: jsonData)
         let resolver = ThemeResolver()
         let model = try resolver.resolve(theme, mode: mode, fallbackModel: fallbackModel)
 
-        guard mode == .light, theme.semantic?[ThemeMode.dark.rawValue] != nil else {
+        let hasDarkSemantic = theme.semantic?.modes?[ThemeMode.dark.rawValue] != nil
+        let hasDarkOverrides = theme.semanticOverrides?[ThemeMode.dark.rawValue] != nil
+        let hasSharedSemanticWithDarkPalette = theme.semantic?.shared != nil
+            && theme.palettes?[ThemeMode.dark.rawValue] != nil
+        guard mode == .light,
+            hasDarkSemantic || hasDarkOverrides || hasSharedSemanticWithDarkPalette else {
             return model
         }
 
@@ -130,6 +175,7 @@ extension ThemeModel {
         return model
     }
 
+    /// Adds separately resolved dark values to the corresponding light appearances.
     private static func mergeDarkColors(into model: ThemeModel, darkColors: [String: Appearance<Color>]) {
         for (key, darkColor) in darkColors {
             if var color = model.colors[key] {
@@ -141,6 +187,7 @@ extension ThemeModel {
         }
     }
 
+    /// Rebuilds backgrounds, borders, and styles after dark color values are merged.
     private static func rebuildDerivedStyles(
         theme: ThemeJSONModel,
         model: ThemeModel,
@@ -158,7 +205,7 @@ extension ThemeModel {
         }
     }
 
-    /// Generate ``ThemeModel/UserStyle`` based on ``ThemeStructure.UserStyle``
+    /// Resolves a decoded user style against the active and fallback token registries.
     static func style(
         _ style: ThemeJSONModel.UserStyleModel,
         lookup: Lookup
@@ -170,6 +217,7 @@ extension ThemeModel {
 
         return UserStyle(
             forground: foreground,
+            linkColor: lookup.color(style.linkColor),
             background: background,
             font: font,
             border: border,
@@ -177,6 +225,7 @@ extension ThemeModel {
         )
     }
 
+    /// Resolves either a named background token or an inline background definition.
     private static func resolvedBackground(
         _ background: ThemeJSONModel.StyleBackgroundReferenceModel?,
         lookup: Lookup
@@ -203,13 +252,12 @@ extension ThemeModel {
 
 /// Generate ``Font`` based on ``ThemeStructure.FontStyle``
 extension Font {
+    /// Converts either a semantic text style or explicit size and weight into a SwiftUI font.
     static func style(_ style: ThemeJSONModel.FontModel) -> Font? {
-            /// Generate ``Font`` based on StyleName ``Font/TextStyle``
         if let styleName = style.styleName,
             let font = Font.fromStyleName(styleName: styleName) {
             return font
         }
-            /// Generate ``Font`` based on ``Size: CGFloat`` and ``Font/Weight``
         if let size = style.size, let weight = style.weight {
             return .fromSize(size: size, weight: weight)
         }
@@ -219,6 +267,7 @@ extension Font {
 
 /// Generate ``Color`` based on `hex color`
 extension Color {
+    /// Parses a hexadecimal light value and optional `,,`-separated dark value.
     static func style(_ name: String) -> Appearance<Color>? {
         guard name.hasPrefix("#") else { return nil }
         let colorNames = name.components(separatedBy: ",,")
