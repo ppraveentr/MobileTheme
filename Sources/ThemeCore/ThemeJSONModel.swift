@@ -12,6 +12,7 @@ public struct ThemeJSONModel: Codable {
         public var shared: [String: String]?
         public var modes: [String: [String: String]]?
 
+        /// Decodes either a shared token map or a map of mode-specific token maps.
         public init(from decoder: Decoder) throws {
             let container = try decoder.singleValueContainer()
             if let shared = try? container.decode([String: String].self) {
@@ -23,6 +24,7 @@ public struct ThemeJSONModel: Codable {
             }
         }
 
+        /// Encodes the semantic payload in the same shared-or-mode-specific shape it represents.
         public func encode(to encoder: Encoder) throws {
             var container = encoder.singleValueContainer()
             if let shared {
@@ -59,6 +61,7 @@ public struct ThemeJSONModel: Codable {
         case style(UserStyleModel)
         case group([String: StyleNode])
 
+        /// Decodes a node as a style or recursively nested style group.
         public init(from decoder: Decoder) throws {
             let container = try decoder.singleValueContainer()
             let keyed = try decoder.container(keyedBy: StyleKey.self)
@@ -79,6 +82,8 @@ public struct ThemeJSONModel: Codable {
         private static let styleKeys: Set<String> = ["forgroundColor", "linkColor", "font", "background", "border", "alignment"]
         private static let backgroundKeys: Set<String> = ["color", "ignoringSafeArea", "gradient"]
 
+        /// Distinguishes groups named like style properties by inspecting their nested keys.
+        /// A group can be named like a style property; inspect nested keys before choosing a case.
         private static func isGroup(_ container: KeyedDecodingContainer<StyleKey>) -> Bool {
             let keys = container.allKeys
             let children = keys.compactMap { try? container.nestedContainer(keyedBy: StyleKey.self, forKey: $0) }
@@ -95,6 +100,7 @@ public struct ThemeJSONModel: Codable {
             }
         }
 
+        /// Checks nested containers for a style-shaped value.
         private static func containsStyle(_ container: KeyedDecodingContainer<StyleKey>) -> Bool {
             let keys = container.allKeys
             if !keys.isEmpty && Set(keys.map(\.stringValue)).isSubset(of: styleKeys) {
@@ -106,6 +112,7 @@ public struct ThemeJSONModel: Codable {
             }
         }
 
+        /// Encodes the node using its original style or group shape.
         public func encode(to encoder: Encoder) throws {
             var container = encoder.singleValueContainer()
             switch self {
@@ -131,6 +138,7 @@ public struct ThemeJSONModel: Codable {
             self.value = value
         }
 
+        /// Decodes a background reference as either a token name or an inline definition.
         public init(from decoder: Decoder) throws {
             let container = try decoder.singleValueContainer()
             if let token = try? container.decode(String.self) {
@@ -140,6 +148,7 @@ public struct ThemeJSONModel: Codable {
             self.init(value: try container.decode(BackgroundModel.self))
         }
 
+        /// Encodes the active token or inline background representation.
         public func encode(to encoder: Encoder) throws {
             var container = encoder.singleValueContainer()
             if let token {
@@ -202,10 +211,12 @@ public struct ThemeJSONModel: Codable {
 }
 
 public extension ThemeJSONModel {
+    /// Flattens nested style groups into dot-separated style identifiers.
     func flattenedStyles() -> [String: UserStyleModel] {
         flatten(nodes: styles ?? [:], parentKey: nil)
     }
 
+    /// Recursively composes child keys and collects terminal style definitions.
     private func flatten(
         nodes: [String: StyleNode],
         parentKey: String?

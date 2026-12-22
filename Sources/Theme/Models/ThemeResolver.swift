@@ -41,6 +41,7 @@ protocol ThemeResolving {
 struct ThemeResolver: ThemeResolving {
     private let supportedSchemaVersion = 1
 
+    /// Resolves a decoded payload into runtime values, using a base model for missing module tokens.
     func resolve(_ payload: ThemeJSONModel, mode: ThemeMode, fallbackModel: ThemeModel? = nil) throws -> ThemeModel {
         if let schemaVersion = payload.schemaVersion, schemaVersion != supportedSchemaVersion {
             throw ThemeResolutionError.unsupportedSchemaVersion(schemaVersion)
@@ -80,6 +81,7 @@ struct ThemeResolver: ThemeResolving {
         return model
     }
 
+    /// Verifies that every gradient color is a valid literal or resolvable token.
     private func validateGradient(_ background: ThemeJSONModel.BackgroundModel, lookup: ThemeModel.Lookup) throws {
         for color in background.gradient?.colors ?? [] where lookup.color(color) == nil {
             if color.hasPrefix("#") {
@@ -90,6 +92,7 @@ struct ThemeResolver: ThemeResolving {
         }
     }
 
+    /// Rejects mode overrides that target semantic tokens absent from the shared contract.
     private func validateSemanticOverrides(_ payload: ThemeJSONModel) throws {
         guard let semanticOverrides = payload.semanticOverrides else { return }
 
@@ -109,6 +112,7 @@ struct ThemeResolver: ThemeResolving {
         }
     }
 
+    /// Merges mode-specific token sources, resolves aliases, and converts values to colors.
     private func resolveColors(_ payload: ThemeJSONModel, mode: ThemeMode) throws -> [String: Appearance<Color>] {
         var tokens = payload.colors ?? [:]
 
@@ -134,6 +138,7 @@ struct ThemeResolver: ThemeResolving {
         return resolvedColors
     }
 
+    /// Flattens a mode palette into fully qualified `palette.group.step` tokens.
     private func mergePaletteColors(
         _ payload: ThemeJSONModel,
         mode: ThemeMode,
@@ -150,6 +155,7 @@ struct ThemeResolver: ThemeResolving {
         }
     }
 
+    /// Adds either shared semantics or the requested mode's semantic token map.
     private func mergeSemanticColors(
         _ payload: ThemeJSONModel,
         mode: ThemeMode,
@@ -165,6 +171,7 @@ struct ThemeResolver: ThemeResolving {
         }
     }
 
+    /// Recursively follows aliases while detecting missing tokens and cycles.
     private func resolveToken(_ key: String, tokens: [String: String], resolving: Set<String>) throws -> String {
         guard let value = tokens[key] else {
             throw ThemeResolutionError.missingToken(key)
@@ -183,6 +190,7 @@ struct ThemeResolver: ThemeResolving {
         return try resolveToken(alias, tokens: tokens, resolving: nextResolving)
     }
 
+    /// Extracts a trimmed `{token}` reference, returning `nil` for literal values.
     private static func aliasName(from value: String) -> String? {
         let trimmedValue = value.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmedValue.hasPrefix("{"), trimmedValue.hasSuffix("}") else {

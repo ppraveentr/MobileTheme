@@ -11,6 +11,8 @@ public enum ThemeValidation {
     /// - Parameters:
     ///   - themeData: Theme JSON to validate.
     ///   - baseData: Optional base theme; its tokens may be referenced by `themeData` (module use case).
+    /// - Throws: A schema or decoding error for either JSON payload.
+    /// - Note: The base payload supplies tokens; its semantic issues are not returned.
     public static func validate(_ themeData: Data, base baseData: Data? = nil) throws -> [String] {
         let decoder = JSONDecoder()
         try ThemeSchemaValidator().validate(themeData)

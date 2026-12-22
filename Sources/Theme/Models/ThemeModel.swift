@@ -47,6 +47,7 @@ public class ThemeModel {
             return primary.colors[key] ?? fallback?.colors[key]
         }
 
+        /// Resolves a named background from the module before consulting the base theme.
         func background(_ key: String?) -> StyleBackground? {
             guard let key else { return nil }
             return primary.backgrounds[key] ?? fallback?.backgrounds[key]
@@ -76,6 +77,7 @@ public class ThemeModel {
             var offsetY: CGFloat
         }
 
+        /// Resolves border references and supplies zero-valued shadow defaults.
         static func create(
             _ borderStyle: ThemeJSONModel.BorderModel,
             lookup: Lookup
@@ -103,6 +105,7 @@ public class ThemeModel {
             var locations: [CGFloat]?
         }
 
+        /// Resolves a background color and optional gradient into renderable values.
         static func create(
             _ backgroundStyle: ThemeJSONModel.BackgroundModel,
             lookup: Lookup
@@ -132,6 +135,7 @@ public class ThemeModel {
         apply(moduleModel, namespace: namespace, qualifiedStyles: qualifiedStyles)
     }
 
+    /// Inserts module tokens under their qualified keys after duplicate checks succeed.
     private func apply(_ moduleModel: ThemeModel, namespace: String, qualifiedStyles: [String: UserStyle]) {
         moduleModel.colors.forEach { colors[qualified($0.key, namespace: namespace)] = $0.value }
         moduleModel.backgrounds.forEach { backgrounds[qualified($0.key, namespace: namespace)] = $0.value }
@@ -140,6 +144,7 @@ public class ThemeModel {
         qualifiedStyles.forEach { styles[$0] = $1 }
     }
 
+    /// Prefixes a token once, while preserving already-qualified and global keys.
     private func qualified(_ key: String, namespace: String) -> String {
         guard !namespace.isEmpty, !key.hasPrefix("\(namespace).") else { return key }
         return "\(namespace).\(key)"
@@ -148,6 +153,7 @@ public class ThemeModel {
 
 /// Generate ``ThemeModel`` based on `json Data`
 extension ThemeModel {
+    /// Validates, decodes, and resolves JSON into a mode-aware runtime model.
     static func generateModel(_ jsonData: Data, mode: ThemeMode = .light, fallbackModel: ThemeModel? = nil) throws -> ThemeModel {
         try ThemeSchemaValidator().validate(jsonData)
         let theme = try JSONDecoder().decode(ThemeJSONModel.self, from: jsonData)
@@ -169,6 +175,7 @@ extension ThemeModel {
         return model
     }
 
+    /// Adds separately resolved dark values to the corresponding light appearances.
     private static func mergeDarkColors(into model: ThemeModel, darkColors: [String: Appearance<Color>]) {
         for (key, darkColor) in darkColors {
             if var color = model.colors[key] {
@@ -180,6 +187,7 @@ extension ThemeModel {
         }
     }
 
+    /// Rebuilds backgrounds, borders, and styles after dark color values are merged.
     private static func rebuildDerivedStyles(
         theme: ThemeJSONModel,
         model: ThemeModel,
@@ -197,7 +205,7 @@ extension ThemeModel {
         }
     }
 
-    /// Generate ``ThemeModel/UserStyle`` based on ``ThemeStructure.UserStyle``
+    /// Resolves a decoded user style against the active and fallback token registries.
     static func style(
         _ style: ThemeJSONModel.UserStyleModel,
         lookup: Lookup
@@ -217,6 +225,7 @@ extension ThemeModel {
         )
     }
 
+    /// Resolves either a named background token or an inline background definition.
     private static func resolvedBackground(
         _ background: ThemeJSONModel.StyleBackgroundReferenceModel?,
         lookup: Lookup
@@ -243,13 +252,12 @@ extension ThemeModel {
 
 /// Generate ``Font`` based on ``ThemeStructure.FontStyle``
 extension Font {
+    /// Converts either a semantic text style or explicit size and weight into a SwiftUI font.
     static func style(_ style: ThemeJSONModel.FontModel) -> Font? {
-            /// Generate ``Font`` based on StyleName ``Font/TextStyle``
         if let styleName = style.styleName,
             let font = Font.fromStyleName(styleName: styleName) {
             return font
         }
-            /// Generate ``Font`` based on ``Size: CGFloat`` and ``Font/Weight``
         if let size = style.size, let weight = style.weight {
             return .fromSize(size: size, weight: weight)
         }
@@ -259,6 +267,7 @@ extension Font {
 
 /// Generate ``Color`` based on `hex color`
 extension Color {
+    /// Parses a hexadecimal light value and optional `,,`-separated dark value.
     static func style(_ name: String) -> Appearance<Color>? {
         guard name.hasPrefix("#") else { return nil }
         let colorNames = name.components(separatedBy: ",,")

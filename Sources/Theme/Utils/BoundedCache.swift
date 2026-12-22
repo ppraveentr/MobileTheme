@@ -23,6 +23,7 @@ struct BoundedCache<Key: Hashable, Value> {
 
     var count: Int { storage.count }
 
+    /// Returns the value and marks it as recently used.
     mutating func value(for key: Key) -> Value? {
         guard var entry = storage[key] else { return nil }
         tick &+= 1
@@ -31,6 +32,7 @@ struct BoundedCache<Key: Hashable, Value> {
         return entry.value
     }
 
+    /// Stores the value, evicting the least recently used entry when capacity is exceeded.
     mutating func insert(_ value: Value, for key: Key) {
         tick &+= 1
         storage[key] = Entry(value: value, lastUsed: tick)
@@ -39,10 +41,12 @@ struct BoundedCache<Key: Hashable, Value> {
         }
     }
 
+    /// Discards every cached entry while retaining the configured capacity.
     mutating func removeAll() {
         storage.removeAll()
     }
 
+    /// Discards only entries whose keys satisfy the supplied predicate.
     mutating func removeAll(where shouldRemove: (Key) -> Bool) {
         storage = storage.filter { !shouldRemove($0.key) }
     }

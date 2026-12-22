@@ -40,9 +40,10 @@ public struct ThemeValidator {
 
     private let modes = ThemeMode.allCases.map(\.rawValue)
 
-    /// Tokens a payload publishes, for use as the external set when validating a module against it.
     public init() {}
 
+    /// Collects token names a module can reference when validated against this payload.
+    /// This does not report validation issues in the supplied payload.
     public func publishedTokens(of payload: ThemeJSONModel) -> ExternalTokens {
         var ignored = [ThemeValidationIssue]()
         var tokens = ExternalTokens()
@@ -53,6 +54,10 @@ public struct ThemeValidator {
         return tokens
     }
 
+    /// Returns semantic and reference issues, sorted by description.
+    /// - Parameters:
+    ///   - payload: Decoded theme to validate.
+    ///   - external: Base tokens that may satisfy module references.
     public func validate(_ payload: ThemeJSONModel, external: ExternalTokens = .init()) -> [ThemeValidationIssue] {
         var issues = [ThemeValidationIssue]()
         if let version = payload.schemaVersion, version != 1 {
@@ -86,6 +91,7 @@ public struct ThemeValidator {
         return issues.sorted { $0.description < $1.description }
     }
 
+    /// Builds the effective color-token map for each mode, recording absent palettes and semantics.
     private func collectColorTokens(
         _ payload: ThemeJSONModel,
         issues: inout [ThemeValidationIssue]
@@ -109,6 +115,7 @@ public struct ThemeValidator {
         return result
     }
 
+    /// Flattens one mode's palette into qualified color-token names.
     private func collectPaletteTokens(
         _ payload: ThemeJSONModel,
         mode: String,
@@ -125,6 +132,7 @@ public struct ThemeValidator {
         }
     }
 
+    /// Follows every alias and reports cycles, missing references, and invalid terminal colors.
     private func aliasIssues(_ tokens: [String: String], mode: String) -> [ThemeValidationIssue] {
         var issues = [ThemeValidationIssue]()
         for (key, value) in tokens {
@@ -163,6 +171,7 @@ public struct ThemeValidator {
         }
     }
 
+    /// Reports semantic tokens that are missing from any declared mode.
     private func modeParityIssues(_ byMode: [String: [String: String]]) -> [ThemeValidationIssue] {
         let allKeys = Set(byMode.values.flatMap(\.keys)).filter { !$0.hasPrefix("palette.") }
         var issues = [ThemeValidationIssue]()
@@ -174,6 +183,7 @@ public struct ThemeValidator {
         return issues
     }
 
+    /// Checks component-style references against local and externally published tokens.
     private func referenceIssues(
         _ payload: ThemeJSONModel,
         knownColors: Set<String>,
@@ -225,6 +235,7 @@ public struct ThemeValidator {
         return issues
     }
 
+    /// Extracts a `{token}` reference while preserving literal color strings.
     private static func aliasName(from value: String) -> String? {
         let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmed.hasPrefix("{"), trimmed.hasSuffix("}") else { return nil }

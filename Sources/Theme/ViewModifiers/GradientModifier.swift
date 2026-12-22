@@ -15,6 +15,7 @@ struct GradientModifier: ViewModifier {
 	var ignoreSafeArea: Bool = false
 	@Environment(\.colorScheme) var colorScheme
 
+	/// Applies a mode-aware vertical gradient without replacing the underlying content.
 	func body(content: Content) -> some View {
 		if let style {
 			let gradient = generateGradient(style)
@@ -30,6 +31,7 @@ struct GradientModifier: ViewModifier {
 }
 
 private extension GradientModifier {
+	/// Builds a gradient with explicit stop locations when the stop count matches.
 	func generateGradient(_ style: StyleGradient) -> LinearGradient {
 		let colors = style.colors.map { $0.value(colorScheme) }
 		if let locations = style.locations, locations.count == colors.count {

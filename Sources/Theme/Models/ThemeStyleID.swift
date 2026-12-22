@@ -41,6 +41,7 @@ public struct ColorID: RawRepresentable, Hashable, Sendable, ExpressibleByString
 }
 
 extension ThemeStyleID {
+    /// Appends a component-state suffix to form the runtime style key.
     func appendingState(_ viewState: ViewState) -> ThemeStyleID {
         ThemeStyleID("\(rawValue)\(viewState.value)")
     }
@@ -65,6 +66,7 @@ public struct StyleToken: Hashable, Sendable {
         self.init(styleID: .init(rawValue), foregroundColorID: foregroundColorID, linkColorID: linkColorID)
     }
 
+    /// Returns a token with a link color override, preserving the foreground override.
     public func link(_ colorID: ColorID) -> StyleToken {
         StyleToken(styleID: styleID, foregroundColorID: foregroundColorID, linkColorID: colorID)
     }
@@ -81,6 +83,7 @@ public struct StyleScope: Hashable, Sendable {
         StyleToken(styleID: styleID)
     }
 
+    /// Selects this style with a foreground color override.
     public func foreground(_ foregroundColorID: ColorID) -> StyleToken {
         StyleToken(styleID: styleID, foregroundColorID: foregroundColorID)
     }
@@ -98,14 +101,17 @@ public struct StyleSelectionValue: Hashable, Sendable {
         self.linkColor = linkColor
     }
 
+    /// Returns a selection with a foreground override, preserving the link override.
     public func semanticColor(_ semanticColor: ColorID) -> StyleSelectionValue {
         StyleSelectionValue(semanticStyle, semanticColor: semanticColor, linkColor: linkColor)
     }
 
+    /// Returns a selection with a link override, preserving the foreground override.
     public func link(_ colorID: ColorID) -> StyleSelectionValue {
         StyleSelectionValue(semanticStyle, semanticColor: semanticColor, linkColor: colorID)
     }
 
+    /// Replaces the foreground override from a raw semantic color key.
     public func semanticColor(_ rawValue: String) -> StyleSelectionValue {
         semanticColor(ColorID(rawValue: rawValue))
     }
@@ -144,6 +150,7 @@ public struct SemanticStyle<Colors: SemanticColor> {
         Self(selection: selection.semanticColor(semanticColors[keyPath: keyPath]))
     }
 
+    /// Applies a link color from the same semantic color set.
     public func link(_ color: SemanticColorReference<Colors>) -> Self {
         Self(selection: selection.link(color.colorID))
     }
@@ -185,6 +192,7 @@ public struct StyleValue<Colors: SemanticColor>: Sendable {
         self.rawValue = rawValue
     }
 
+    /// Produces a semantic style that can chain generated color members.
     public var wrappedValue: SemanticStyle<Colors> {
         SemanticStyle(
             selection: StyleSelectionValue(
@@ -210,16 +218,19 @@ public struct ColorValue: Sendable {
         self.rawValue = rawValue
     }
 
+    /// Produces the typed semantic color identifier represented by the wrapper.
     public var wrappedValue: ColorID {
         ColorID(rawValue: rawValue)
     }
 }
 
 public extension ThemeStyleID {
+    /// Creates a style token with a foreground color override.
     subscript(_ foregroundColorID: ColorID) -> StyleToken {
         StyleToken(styleID: self, foregroundColorID: foregroundColorID)
     }
 
+    /// Creates a style token with a foreground color override.
     func foreground(_ foregroundColorID: ColorID) -> StyleToken {
         StyleToken(styleID: self, foregroundColorID: foregroundColorID)
     }
@@ -243,6 +254,7 @@ public struct JSONThemeModuleProvider: ThemeModuleProviding {
 public extension ThemeModuleProviding {
     var namespace: String { Self.namespace }
 
+    /// Prefixes the module namespace unless the key is already qualified or the namespace is empty.
     static func namespaced(_ key: String) -> String {
         guard !namespace.isEmpty, !key.hasPrefix("\(namespace).") else { return key }
         return "\(namespace).\(key)"

@@ -11,6 +11,7 @@ public enum ColorModifierStyle {
     case foreground(color: Appearance<Color>?)
     case background(color: Appearance<Color>?, ignoreSafeArea: Bool? = false)
 
+    /// Selects the light or dark color for the active color scheme.
     func value(_ colorScheme: ColorScheme) -> Color? {
         switch self {
         case let .foreground(color):
@@ -29,6 +30,7 @@ public struct ColorModifier: ViewModifier {
         self.themeValue = themeValue
     }
 
+    /// Applies the selected color as a foreground or background treatment.
     public func body(content: Content) -> some View {
         Group {
             let color = themeValue.value(colorScheme)

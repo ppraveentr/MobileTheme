@@ -5,20 +5,24 @@ import Foundation
 final class UserCache<Key: Hashable, Value> {
     private let wrapped = NSCache<WrappedKey, Entry>()
 
+	/// Stores a strongly typed value in the underlying system cache.
 	func insert(_ value: Value, forKey key: Key) {
 		let entry = Entry(value: value)
 		wrapped.setObject(entry, forKey: WrappedKey(key))
 	}
 
+	/// Returns a cached value, or `nil` after eviction or removal.
 	func value(forKey key: Key) -> Value? {
 		let entry = wrapped.object(forKey: WrappedKey(key))
 		return entry?.value
 	}
 
+	/// Removes the value associated with a key.
 	func removeValue(forKey key: Key) {
 		wrapped.removeObject(forKey: WrappedKey(key))
 	}
 
+	/// Removes every currently retained value.
 	func clearCache() {
 		wrapped.removeAllObjects()
 	}

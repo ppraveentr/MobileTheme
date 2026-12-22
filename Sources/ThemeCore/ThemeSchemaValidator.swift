@@ -30,6 +30,8 @@ public final class ThemeSchemaValidator {
 
     public init() {}
 
+    /// Checks the JSON structure and allowed keys before decoding.
+    /// - Throws: ``ThemeSchemaError`` containing the detected structural issues.
     public func validate(_ data: Data) throws {
         let object: Any
         do {
@@ -45,6 +47,7 @@ public final class ThemeSchemaValidator {
         if !issues.isEmpty { throw ThemeSchemaError(issues: issues.sorted()) }
     }
 
+    /// Validates each supported root section and rejects unknown top-level keys.
     private func validateRoot(_ root: JSON) {
         checkKeys(root, allowed: Self.rootKeys, path: "$")
         string(root["version"], "$.version")
@@ -72,6 +75,7 @@ public final class ThemeSchemaValidator {
         }
     }
 
+    /// Validates palette mode, group, and string-token nesting.
     private func validatePalettes(_ value: Any?) {
         object(value, "$.palettes") { modes in
             for (mode, palette) in modes {
@@ -84,6 +88,7 @@ public final class ThemeSchemaValidator {
         }
     }
 
+    /// Accepts either a shared semantic map or a mode-keyed semantic map.
     private func validateSemantic(_ value: Any?) {
         object(value, "$.semantic") { semantic in
             // Either a shared token map or a map of per-mode token maps.
@@ -94,6 +99,7 @@ public final class ThemeSchemaValidator {
         }
     }
 
+    /// Validates the allowed font definition fields and their scalar types.
     private func font(_ value: Any, _ path: String) {
         object(value, path) { dict in
             checkKeys(dict, allowed: ["size", "weight", "styleName"], path: path)
@@ -103,6 +109,7 @@ public final class ThemeSchemaValidator {
         }
     }
 
+    /// Validates border geometry, color, and optional shadow fields.
     private func border(_ value: Any, _ path: String) {
         object(value, path) { dict in
             checkKeys(dict, allowed: ["radius", "thickness", "color", "shadow"], path: path)
@@ -117,6 +124,7 @@ public final class ThemeSchemaValidator {
         }
     }
 
+    /// Validates background color, safe-area behavior, and gradient fields.
     private func background(_ value: Any, _ path: String) {
         object(value, path) { dict in
             checkKeys(dict, allowed: ["color", "ignoringSafeArea", "gradient"], path: path)
@@ -128,6 +136,7 @@ public final class ThemeSchemaValidator {
         }
     }
 
+    /// Validates gradient color and stop-location arrays.
     private func gradient(_ value: Any?, _ path: String) {
         object(value, path) { gradient in
             checkKeys(gradient, allowed: ["colors", "locations"], path: path)
@@ -142,6 +151,7 @@ public final class ThemeSchemaValidator {
         }
     }
 
+    /// Recursively validates a style object or a group of nested styles.
     private func styleNode(_ value: Any, _ path: String) {
         guard let dict = value as? JSON else {
             issues.append("\(path): expected an object")
@@ -166,6 +176,7 @@ public final class ThemeSchemaValidator {
         }
     }
 
+    /// Distinguishes style groups from style objects even when property names are reused as group names.
     private func isStyleGroup(_ dict: JSON) -> Bool {
         guard dict.isEmpty || dict.values.allSatisfy({ $0 is JSON }) else { return false }
         guard Set(dict.keys).isSubset(of: Self.styleKeys) else { return true }
@@ -181,6 +192,7 @@ public final class ThemeSchemaValidator {
         }
     }
 
+    /// Returns whether a nested object contains a complete style-shaped node.
     private func containsStyleNode(_ dict: JSON) -> Bool {
         if !dict.isEmpty && Set(dict.keys).isSubset(of: Self.styleKeys) {
             return true
@@ -193,6 +205,7 @@ public final class ThemeSchemaValidator {
 
     // MARK: Primitives
 
+    /// Records any keys not included in a section's schema allowlist.
     private func checkKeys(_ dict: JSON, allowed: Set<String>, path: String) {
         for key in dict.keys where !allowed.contains(key) {
             issues.append("\(path).\(key): unknown key")
@@ -220,6 +233,7 @@ public final class ThemeSchemaValidator {
         if let value, !(value is String) { issues.append("\(path): expected a string") }
     }
 
+    /// Distinguishes JSON booleans from numeric `NSNumber` values.
     private func isBool(_ value: Any) -> Bool {
         guard let number = value as? NSNumber else { return false }
         return CFGetTypeID(number) == CFBooleanGetTypeID()

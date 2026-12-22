@@ -18,6 +18,7 @@ public struct ThemeModifier: ViewModifier {
     @Environment(\.themesManager) private var manager
     @State private var themeStyle: ThemeModel.UserStyle?
 
+    /// Refreshes the resolved style when the manager or token selection changes.
     public func body(content: Content) -> some View {
         let resolvedStyleID = styleID.appendingState(viewState)
         let taskID = ResolvedStyleTaskID(

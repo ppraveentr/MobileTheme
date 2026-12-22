@@ -18,27 +18,29 @@ public actor ThemesManager {
     private var updateContinuations: [UUID: AsyncStream<Void>.Continuation] = [:]
 
     /// Creates an isolated manager, e.g. for another brand, window, preview or test.
+    /// - Parameter cacheCapacity: Maximum resolved styles to retain; must be positive.
     public init(cacheCapacity: Int = 512) {
         styleCache = BoundedCache(capacity: cacheCapacity)
     }
 
-/// Call this function to generate `ColorSchemeValue: ThemeModel`,
-/// For `light` and `dark` style from Data dictionary ofType`ThemeDic`
-///
-/// - Parameters:
-///   - jsonData: `ColorSchemeValue<Data>` of json  for `light` and `dark` style
+    /// Replaces the shared theme after the JSON has been validated and resolved.
+    /// - Parameter jsonData: JSON-encoded application theme.
+    /// - Throws: A validation or resolution error, leaving the current theme unchanged.
     public static func setupApplicationTheme(_ jsonData: Data) async throws {
         try await shared.setup(jsonData)
     }
 
-    /// Instance variant of ``setupApplicationTheme(_:)`` for isolated managers.
+    /// Replaces this manager's theme after validation and resolution succeed.
+    /// - Parameter jsonData: JSON-encoded application theme.
+    /// - Throws: A validation or resolution error, leaving the current theme unchanged.
     public func setup(_ jsonData: Data) throws {
         setThemeModel(try ThemeModel.generateModel(jsonData))
     }
 
-/// Registers a module-owned theme payload into the consolidated application theme.
-/// Module styles are namespaced as `moduleNamespace.styleName` during registration.
-/// Generated module style IDs must use the same namespaced value.
+    /// Registers a module in the shared manager.
+    /// Module style IDs must use the same namespace as the registered module.
+    /// - Parameter module: Provider of the namespace and JSON-encoded theme.
+    /// - Throws: A validation, resolution, or duplicate-style error.
     public static func register(_ module: ThemeModuleProviding) async throws {
         try await shared.register(namespace: module.namespace, themeData: module.themeData)
     }
@@ -77,6 +79,7 @@ public actor ThemesManager {
         notifyThemeUpdate()
     }
 
+    /// Signals the current state immediately and buffers the latest successful theme update.
     func themeUpdates() -> AsyncStream<Void> {
         let id = UUID()
         let (stream, continuation) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
@@ -92,6 +95,7 @@ public actor ThemesManager {
         updateContinuations.removeValue(forKey: id)
     }
 
+    /// Publishes a theme change to every active observer.
     private func notifyThemeUpdate() {
         for continuation in updateContinuations.values {
             continuation.yield(())
@@ -101,28 +105,24 @@ public actor ThemesManager {
 
 /// Extentions to get 'ColorSchemeValue' based on style name
 extension ThemesManager {
-/// Call this function to get `ColorSchemeValue: Font`
-///
-/// - Parameters:
-///   - style: Name of the style to fetch
-/// - Returns: `Font`
+    /// Returns a font from the shared theme registry.
+    /// - Parameter name: Registered font token.
     static func font(_ name: String) async -> Font? {
         await shared.themeModel?.fonts[name]
     }
 
-/// Call this function to get `ColorSchemeValue: ThemeStyles`
-///
-/// - Parameters:
-///   - styleID: Typed style identifier generated from a theme payload.
-/// - Returns: User defied style: `ThemeModel.UserStyle`
+    /// Returns a style from the shared theme registry.
+    /// - Parameter styleID: Typed style identifier generated from a theme payload.
     static func style(_ styleID: ThemeStyleID) async -> ThemeModel.UserStyle? {
         await shared.themeModel?.styles[styleID.rawValue]
     }
 
+    /// Returns a mode-aware color from the shared theme registry.
     static func color(_ semanticColorID: ColorID) async -> Appearance<Color>? {
         await shared.themeModel?.colors[semanticColorID.rawValue]
     }
 
+    /// Resolves and caches a shared-theme style with optional color overrides.
     static func resolvedStyle(
         styleID: ThemeStyleID,
         foregroundColorID: ColorID?,
@@ -131,6 +131,8 @@ extension ThemesManager {
         await shared.resolvedStyle(styleID: styleID, foregroundColorID: foregroundColorID, linkColorID: linkColorID)
     }
 
+    /// Returns a cached style or resolves it from the in-memory theme and optional color overrides.
+    /// Missing styles are not cached.
     func resolvedStyle(
         styleID: ThemeStyleID,
         foregroundColorID: ColorID?,
