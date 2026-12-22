@@ -71,17 +71,41 @@ struct IsolatedManagerTests {
     @Test func testFailedRegisterLeavesThemeUntouched() async throws {
         let manager = ThemesManager()
         try await manager.setup(base)
-        try await manager.register(namespace: "account", themeData: module)
+        let initialModule = ##"{"colors":{"link":"#112233"},"styles":{"Card":{"linkColor":"link"}}}"##
+        let conflictingModule = ##"""
+        {"colors":{"link":"#FF0000"},
+         "styles":{"Card":{"linkColor":"link"},"Other":{"linkColor":"link"}}}
+        """##
+        try await manager.register(namespace: "account", themeData: Data(initialModule.utf8))
         let registered = await manager.resolvedStyle(styleID: "account.Card", foregroundColorID: nil)
-        #expect(registered != nil)
+        #expect(registered?.linkColor?.value(.light) == Color(hex: "#112233"))
 
         await #expect(throws: ThemeMergeError.duplicateStyle("account.Card")) {
-            try await manager.register(namespace: "account", themeData: module)
+            try await manager.register(namespace: "account", themeData: Data(conflictingModule.utf8))
         }
-        let label = await manager.resolvedStyle(styleID: "Label", foregroundColorID: nil)
+        let label = await manager.resolvedStyle(
+            styleID: "Label", foregroundColorID: nil, linkColorID: "account.link"
+        )
         let card = await manager.resolvedStyle(styleID: "account.Card", foregroundColorID: nil)
+        let other = await manager.resolvedStyle(styleID: "account.Other", foregroundColorID: nil)
+        #expect(label?.linkColor?.value(.light) == Color(hex: "#112233"))
+        #expect(card?.linkColor?.value(.light) == Color(hex: "#112233"))
+        #expect(other == nil)
+    }
+
+    @Test func testInvalidModuleLeavesThemeUntouched() async throws {
+        let manager = ThemesManager()
+        try await manager.setup(base)
+        let invalidModule = ##"{"colors":{"link":"#FF0000"},"styles":{"Card":{"linkColor":"missing"}}}"##
+
+        await #expect(throws: ThemeResolutionError.missingToken("missing")) {
+            try await manager.register(namespace: "account", themeData: Data(invalidModule.utf8))
+        }
+
+        let label = await manager.resolvedStyle(styleID: "Label", foregroundColorID: nil, linkColorID: "account.link")
         #expect(label != nil)
-        #expect(card != nil)
+        #expect(label?.linkColor?.value(.light) == nil)
+        #expect(await manager.resolvedStyle(styleID: "account.Card", foregroundColorID: nil) == nil)
     }
 
     @Test func testModuleNamespaceAndColorOverrideCache() async throws {

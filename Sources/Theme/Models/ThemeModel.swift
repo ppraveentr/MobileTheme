@@ -120,19 +120,7 @@ public class ThemeModel {
         }
     }
 
-    func copy() -> ThemeModel {
-        let model = ThemeModel()
-        model.themeId = themeId
-        model.schemaVersion = schemaVersion
-        model.namespace = namespace
-        model.colors = colors
-        model.backgrounds = backgrounds
-        model.borders = borders
-        model.fonts = fonts
-        model.styles = styles
-        return model
-    }
-
+    /// Rejects duplicate styles before applying any module values.
     func merge(_ moduleModel: ThemeModel, namespace: String) throws {
         let qualifiedStyles = moduleModel.styles.reduce(into: [String: UserStyle]()) { dictionary, entry in
             dictionary[qualified(entry.key, namespace: namespace)] = entry.value
@@ -141,6 +129,10 @@ public class ThemeModel {
             throw ThemeMergeError.duplicateStyle(duplicateStyleID)
         }
 
+        apply(moduleModel, namespace: namespace, qualifiedStyles: qualifiedStyles)
+    }
+
+    private func apply(_ moduleModel: ThemeModel, namespace: String, qualifiedStyles: [String: UserStyle]) {
         moduleModel.colors.forEach { colors[qualified($0.key, namespace: namespace)] = $0.value }
         moduleModel.backgrounds.forEach { backgrounds[qualified($0.key, namespace: namespace)] = $0.value }
         moduleModel.borders.forEach { borders[qualified($0.key, namespace: namespace)] = $0.value }

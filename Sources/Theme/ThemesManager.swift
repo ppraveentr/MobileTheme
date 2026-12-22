@@ -43,14 +43,20 @@ public actor ThemesManager {
         try await shared.register(namespace: module.namespace, themeData: module.themeData)
     }
 
-    /// Composes a new model snapshot; the live model is only replaced if every step succeeds.
+    /// Registers a module, resolving references against the current theme.
+    ///
+    /// The active theme remains unchanged if validation, resolution, or duplicate-style
+    /// checking fails. An empty namespace falls back to the module's declared namespace.
+    /// - Parameters:
+    ///   - namespace: The prefix for registered tokens and styles.
+    ///   - themeData: A JSON-encoded module theme.
+    /// - Throws: A validation, resolution, or duplicate-style error.
     public func register(namespace: String, themeData: Data) throws {
         let currentModel = themeModel ?? ThemeModel()
         let moduleModel = try ThemeModel.generateModel(themeData, fallbackModel: currentModel)
         let namespace = namespace.isEmpty ? (moduleModel.namespace ?? namespace) : namespace
-        let composed = currentModel.copy()
-        try composed.merge(moduleModel, namespace: namespace)
-        themeModel = composed
+        try currentModel.merge(moduleModel, namespace: namespace)
+        themeModel = currentModel
         let prefix = "\(namespace)."
         if namespace.isEmpty {
             styleCache.removeAll()
