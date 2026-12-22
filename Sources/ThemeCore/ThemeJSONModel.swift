@@ -61,11 +61,49 @@ public struct ThemeJSONModel: Codable {
 
         public init(from decoder: Decoder) throws {
             let container = try decoder.singleValueContainer()
-            if let group = try? container.decode([String: StyleNode].self) {
-                self = .group(group)
-                return
+            let keyed = try decoder.container(keyedBy: StyleKey.self)
+            if Self.isGroup(keyed) {
+                self = .group(try container.decode([String: StyleNode].self))
+            } else {
+                self = .style(try container.decode(UserStyleModel.self))
             }
-            self = .style(try container.decode(UserStyleModel.self))
+        }
+
+        private struct StyleKey: CodingKey {
+            let stringValue: String
+            let intValue: Int? = nil
+            init?(stringValue: String) { self.stringValue = stringValue }
+            init?(intValue: Int) { return nil }
+        }
+
+        private static let styleKeys: Set<String> = ["forgroundColor", "linkColor", "font", "background", "border", "alignment"]
+        private static let backgroundKeys: Set<String> = ["color", "ignoringSafeArea", "gradient"]
+
+        private static func isGroup(_ container: KeyedDecodingContainer<StyleKey>) -> Bool {
+            let keys = container.allKeys
+            let children = keys.compactMap { try? container.nestedContainer(keyedBy: StyleKey.self, forKey: $0) }
+            guard children.count == keys.count else { return false }
+            guard Set(keys.map(\.stringValue)).isSubset(of: styleKeys) else { return true }
+            return zip(keys, children).contains { key, child in
+                if key.stringValue == "background", Set(child.allKeys.map(\.stringValue)).isSubset(of: backgroundKeys) {
+                    return child.allKeys.contains { key in
+                        guard let nested = try? child.nestedContainer(keyedBy: StyleKey.self, forKey: key) else { return false }
+                        return containsStyle(nested)
+                    }
+                }
+                return isGroup(child) || Set(child.allKeys.map(\.stringValue)).isSubset(of: styleKeys)
+            }
+        }
+
+        private static func containsStyle(_ container: KeyedDecodingContainer<StyleKey>) -> Bool {
+            let keys = container.allKeys
+            if !keys.isEmpty && Set(keys.map(\.stringValue)).isSubset(of: styleKeys) {
+                return true
+            }
+            return keys.contains { key in
+                guard let child = try? container.nestedContainer(keyedBy: StyleKey.self, forKey: key) else { return false }
+                return containsStyle(child)
+            }
         }
 
         public func encode(to encoder: Encoder) throws {

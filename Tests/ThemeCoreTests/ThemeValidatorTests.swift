@@ -60,6 +60,18 @@ struct ThemeValidatorTests {
         #expect(issues.contains { $0.kind == .invalidColor && $0.location == "styles.Card.background.gradient" })
     }
 
+    @Test func testInlineBackgroundAndPropertyNamedStyleGroups() throws {
+        let theme = try payload(##"""
+        {"styles":{
+          "Card":{"background":{"gradient":{"colors":["#000","#FFF"]}}},
+          "Panel":{"background":{"gradient":{"colors":{"font":"body"}}}}
+        }}
+        """##)
+        let styles = theme.flattenedStyles()
+        #expect(styles["Card"]?.background?.value?.gradient?.colors == ["#000", "#FFF"])
+        #expect(styles["Panel.background.gradient.colors"]?.font == "body")
+    }
+
     @Test func testSchemaDistinguishesBooleansFromNumbers() throws {
         let valid = Data(#"{"schemaVersion":1,"backgrounds":{"card":{"ignoringSafeArea":true}}}"#.utf8)
         #expect(throws: Never.self) {
