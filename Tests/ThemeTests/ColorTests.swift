@@ -7,6 +7,7 @@
 
 import SwiftUI
 import Testing
+import Theme
 
 @Suite
 struct ColorTests {
