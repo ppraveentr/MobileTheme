@@ -22,7 +22,7 @@ struct ContentView: View {
             .navigationBarTitleDisplayMode(.inline)
             .colorSchemeToggle()
         }
-        .modifier(ColorSchemeModifier(isLightMode: $isLightMode))
+.preferredColorScheme(isLightMode ? .light : .dark)
     }
 }
 
