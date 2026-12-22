@@ -140,6 +140,9 @@ swiftlint lint
 Tests use Swift Testing. Suites that use the shared theme manager run under a
 serialized parent suite so they cannot interfere with each other.
 
+Color literals use `#RGB`, `#RRGGBB`, or `#AARRGGBB`; light and dark values
+can be paired with `,,` (for example, `#FFFFFF,,#000000`).
+
 SwiftLint uses the repository configuration, including `warning_threshold: 1`.
 Keep its rules and threshold in place; fix findings rather than disabling rules
 to pass a build.

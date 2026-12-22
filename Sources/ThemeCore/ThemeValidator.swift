@@ -14,6 +14,7 @@ public struct ThemeValidationIssue: Equatable, CustomStringConvertible {
         case modeMismatch
         case unknownSemanticOverride
         case unsupportedSchemaVersion
+        case invalidColor
     }
 
     public let kind: Kind
@@ -129,20 +130,37 @@ public struct ThemeValidator {
         for (key, value) in tokens {
             var seen: Set<String> = [key]
             var current = value
+            var aliasFailed = false
             while let alias = Self.aliasName(from: current) {
                 if seen.contains(alias) {
                     issues.append(.init(kind: .cyclicAlias, location: "\(mode).\(key)", message: "Alias cycle through '\(alias)'."))
+                    aliasFailed = true
                     break
                 }
                 seen.insert(alias)
                 guard let next = tokens[alias] else {
                     issues.append(.init(kind: .missingToken, location: "\(mode).\(key)", message: "Unknown alias '{\(alias)}'."))
+                    aliasFailed = true
                     break
                 }
                 current = next
             }
+            if !aliasFailed && !Self.isColorValue(current) {
+                issues.append(.init(kind: .invalidColor, location: "\(mode).\(key)", message: "Invalid color value '\(current)'."))
+            }
         }
         return issues
+    }
+
+    /// Returns whether a literal is a supported hexadecimal color or light/dark pair.
+    public static func isColorValue(_ value: String) -> Bool {
+        guard value.hasPrefix("#") else { return false }
+        let colors = value.components(separatedBy: ",,")
+        guard (1...2).contains(colors.count) else { return false }
+        return colors.allSatisfy { color in
+            let hex = color.hasPrefix("#") ? color.dropFirst() : color[...]
+            return [3, 6, 8].contains(hex.count) && hex.allSatisfy { $0.isASCII && $0.isHexDigit }
+        }
     }
 
     private func modeParityIssues(_ byMode: [String: [String: String]]) -> [ThemeValidationIssue] {
@@ -172,7 +190,13 @@ public struct ThemeValidator {
         }
 
         func checkColor(_ name: String?, at location: String) {
-            guard let name, !name.hasPrefix("#") else { return }
+            guard let name, !knownColors.contains(name) else { return }
+            if name.hasPrefix("#") {
+                if !Self.isColorValue(name) {
+                    issues.append(.init(kind: .invalidColor, location: location, message: "Invalid color value '\(name)'."))
+                }
+                return
+            }
             check(name, in: knownColors, kind: "color", at: location)
         }
 

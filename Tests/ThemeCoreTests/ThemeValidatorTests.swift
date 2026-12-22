@@ -22,6 +22,57 @@ struct ThemeValidatorTests {
         #expect(ThemeValidator().validate(theme).isEmpty)
     }
 
+    @Test func testColorValuesAndAliasesAreValidated() throws {
+        let valid = try payload(##"""
+        {"colors":{"short":"#abc","long":"#112233","alpha":"#FF112233",
+                   "appearance":"#123,,#ABCDEF","alias":"{short}"}}
+        """##)
+        #expect(ThemeValidator().validate(valid).isEmpty)
+
+        let invalid = try payload(##"""
+        {"colors":{"plain":"not-a-color","badHex":"#12345G","empty":"","alias":"{plain}",
+                   "badAppearance":"#123,,oops"}}
+        """##)
+        let issues = ThemeValidator().validate(invalid)
+        for key in ["plain", "badHex", "empty", "alias", "badAppearance"] {
+            #expect(issues.contains { $0.kind == .invalidColor && $0.location == "light.\(key)" })
+        }
+    }
+
+    @Test func testPaletteAndSemanticColorsAreValidatedByMode() throws {
+        let theme = try payload(##"""
+        {"palettes":{"light":{"base":{"main":"invalid"}},"dark":{"base":{"main":"#000"}}},
+         "semantic":{"light":{"text":"{palette.base.main}"},"dark":{"text":"#badhex"}}}
+        """##)
+        let issues = ThemeValidator().validate(theme)
+        #expect(issues.contains { $0.kind == .invalidColor && $0.location == "light.palette.base.main" })
+        #expect(issues.contains { $0.kind == .invalidColor && $0.location == "light.text" })
+        #expect(issues.contains { $0.kind == .invalidColor && $0.location == "dark.text" })
+    }
+
+    @Test func testGradientLiteralColorsAreValidated() throws {
+        let theme = try payload(##"""
+        {"backgrounds":{"card":{"gradient":{"colors":["#ZZZZZZ"]}}},
+         "styles":{"Card":{"background":{"gradient":{"colors":["#12345"]}}}}}
+        """##)
+        let issues = ThemeValidator().validate(theme)
+        #expect(issues.contains { $0.kind == .invalidColor && $0.location == "backgrounds.card.gradient" })
+        #expect(issues.contains { $0.kind == .invalidColor && $0.location == "styles.Card.background.gradient" })
+    }
+
+    @Test func testSchemaDistinguishesBooleansFromNumbers() throws {
+        let valid = Data(#"{"schemaVersion":1,"backgrounds":{"card":{"ignoringSafeArea":true}}}"#.utf8)
+        #expect(throws: Never.self) {
+            try ThemeSchemaValidator().validate(valid)
+        }
+        let invalid = Data(#"{"schemaVersion":true,"backgrounds":{"card":{"ignoringSafeArea":1}}}"#.utf8)
+        let error = try #require(throws: ThemeSchemaError.self) {
+            try ThemeSchemaValidator().validate(invalid)
+        }
+        #expect(error.issues.contains("$.schemaVersion: expected an integer"))
+        #expect(error.issues.contains("$.backgrounds.card.ignoringSafeArea: expected a boolean"))
+    }
+
     @Test func testReportsAllProblemsAtOnce() throws {
         let theme = try payload("""
         {"semantic":{"light":{"a":"{b}","b":"{a}","onlyLight":"#000000"},"dark":{"a":"#111111","b":"#222222"}},

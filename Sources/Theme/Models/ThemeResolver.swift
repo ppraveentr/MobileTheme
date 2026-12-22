@@ -56,6 +56,14 @@ struct ThemeResolver: ThemeResolving {
         resolvedColors.forEach { model.colors[$0.key] = $0.value }
         let lookup = ThemeModel.Lookup(primary: model, fallback: fallbackModel)
 
+        for background in (payload.backgrounds ?? [:]).values {
+            try validateGradient(background, lookup: lookup)
+        }
+        for style in payload.flattenedStyles().values {
+            if let background = style.background?.value {
+                try validateGradient(background, lookup: lookup)
+            }
+        }
         payload.backgrounds?.forEach {
             model.backgrounds[$0] = ThemeModel.StyleBackground.create($1, lookup: lookup)
         }
@@ -70,6 +78,16 @@ struct ThemeResolver: ThemeResolving {
             model.styles[key] = ThemeModel.style(style, lookup: lookup)
         }
         return model
+    }
+
+    private func validateGradient(_ background: ThemeJSONModel.BackgroundModel, lookup: ThemeModel.Lookup) throws {
+        for color in background.gradient?.colors ?? [] where lookup.color(color) == nil {
+            if color.hasPrefix("#") {
+                guard ThemeValidator.isColorValue(color) else { throw ThemeResolutionError.invalidColor(color) }
+                continue
+            }
+            throw ThemeResolutionError.missingToken(color)
+        }
     }
 
     private func validateSemanticOverrides(_ payload: ThemeJSONModel) throws {
@@ -108,7 +126,7 @@ struct ThemeResolver: ThemeResolving {
 
         var resolvedColors = [String: Appearance<Color>]()
         for (key, value) in resolvedHexValues {
-            guard let color = Color.style(value) else {
+            guard ThemeValidator.isColorValue(value), let color = Color.style(value) else {
                 throw ThemeResolutionError.invalidColor(value)
             }
             resolvedColors[key] = color

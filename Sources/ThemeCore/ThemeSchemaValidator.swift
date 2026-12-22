@@ -3,6 +3,7 @@
 //  ThemeCore
 //
 
+import CoreFoundation
 import Foundation
 
 public struct ThemeSchemaError: LocalizedError, Equatable {

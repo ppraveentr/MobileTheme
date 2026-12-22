@@ -182,6 +182,31 @@ extension SharedThemeTests {
 }
 
 extension SharedThemeTests.ThemesManagerTests {
+    @Test func testUnknownGradientColorsAreRejected() throws {
+        let named = ##"{"backgrounds":{"card":{"gradient":{"colors":["#000000","missing"]}}}}"##
+        let inline = ##"{"styles":{"Card":{"background":{"gradient":{"colors":["missing","#FFFFFF"]}}}}}"##
+        for json in [named, inline] {
+            #expect(throws: ThemeResolutionError.missingToken("missing")) {
+                try ThemeModel.generateModel(Data(json.utf8))
+            }
+        }
+        let invalid = ##"{"backgrounds":{"card":{"gradient":{"colors":["#ZZZZZZ"]}}}}"##
+        #expect(throws: ThemeResolutionError.invalidColor("#ZZZZZZ")) {
+            try ThemeModel.generateModel(Data(invalid.utf8))
+        }
+        let invalidToken = ##"{"colors":{"primary":"#GGGGGG"},"backgrounds":{"card":{"gradient":{"colors":["primary"]}}}}"##
+        #expect(throws: ThemeResolutionError.invalidColor("#GGGGGG")) {
+            try ThemeModel.generateModel(Data(invalidToken.utf8))
+        }
+    }
+
+    @Test func testGradientColorsCanReferenceBaseTheme() throws {
+        let base = try ThemeModel.generateModel(Data(##"{"colors":{"primary":"#123456"}}"##.utf8))
+        let module = ##"{"styles":{"Card":{"background":{"gradient":{"colors":["primary","#FFFFFF"]}}}}}"##
+        let model = try ThemeModel.generateModel(Data(module.utf8), fallbackModel: base)
+        #expect(model.styles["Card"]?.background?.gradient?.colors.count == 2)
+    }
+
     @Test func testMisspelledStylePropertyReportsPropertyPath() throws {
         let json = """
         {
