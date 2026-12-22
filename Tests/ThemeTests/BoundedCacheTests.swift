@@ -37,6 +37,27 @@ struct IsolatedManagerTests {
     """.utf8)
     private let module = Data(#"{"styles":{"Card":{"font":"title"}}}"#.utf8)
 
+    @Test func testThemeUpdatesAfterSetupAndRegistration() async throws {
+        let manager = ThemesManager()
+        let updates = await manager.themeUpdates()
+        var iterator = updates.makeAsyncIterator()
+
+        #expect(await iterator.next() != nil)
+        #expect(await manager.resolvedStyle(styleID: "Label", foregroundColorID: nil) == nil)
+
+        try await manager.setup(base)
+        #expect(await iterator.next() != nil)
+        #expect(await manager.resolvedStyle(styleID: "Label", foregroundColorID: nil) != nil)
+
+        try await manager.register(namespace: "account", themeData: module)
+        #expect(await iterator.next() != nil)
+        #expect(await manager.resolvedStyle(styleID: "account.Card", foregroundColorID: nil) != nil)
+
+        try await manager.setup(base)
+        #expect(await iterator.next() != nil)
+        #expect(await manager.resolvedStyle(styleID: "account.Card", foregroundColorID: nil) == nil)
+    }
+
     @Test func testManagersAreIsolated() async throws {
         let first = ThemesManager()
         let second = ThemesManager()

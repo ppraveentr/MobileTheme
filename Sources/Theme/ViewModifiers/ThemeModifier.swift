@@ -29,13 +29,16 @@ public struct ThemeModifier: ViewModifier {
         let backGroundStyle = themeStyle?.background
         return content
             .task(id: taskID) {
-                let style = await manager.resolvedStyle(
-                styleID: resolvedStyleID,
-                foregroundColorID: foregroundColorID,
-                linkColorID: linkColorID
-            )
-                guard !Task.isCancelled else { return }
-                themeStyle = style
+                for await _ in await manager.themeUpdates() {
+                    let style = await manager.resolvedStyle(
+                        styleID: resolvedStyleID,
+                        foregroundColorID: foregroundColorID,
+                        linkColorID: linkColorID
+                    )
+                    if !Task.isCancelled {
+                        themeStyle = style
+                    }
+                }
             }
             .theme(themeStyle?.font)
             .theme(.foreground(color: themeStyle?.forground))

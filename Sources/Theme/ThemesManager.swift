@@ -15,6 +15,7 @@ public actor ThemesManager {
     private var themeModel: ThemeModel?
     private var styleCache = BoundedCache<ResolvedStyleCacheKey, ThemeModel.UserStyle>(capacity: 512)
     private var themeVersion: UInt64 = 0
+    private var updateContinuations: [UUID: AsyncStream<Void>.Continuation] = [:]
 
     /// Creates an isolated manager, e.g. for another brand, window, preview or test.
     public init(cacheCapacity: Int = 512) {
@@ -60,12 +61,35 @@ public actor ThemesManager {
                     || ($0.linkColorID?.hasPrefix(prefix) ?? false)
             }
         }
+        notifyThemeUpdate()
     }
 
     private func setThemeModel(_ model: ThemeModel) {
         themeVersion &+= 1
         styleCache.removeAll()
         themeModel = model
+        notifyThemeUpdate()
+    }
+
+    func themeUpdates() -> AsyncStream<Void> {
+        let id = UUID()
+        let (stream, continuation) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
+        updateContinuations[id] = continuation
+        continuation.onTermination = { [weak self] _ in
+            Task { await self?.removeUpdateContinuation(id) }
+        }
+        continuation.yield(())
+        return stream
+    }
+
+    private func removeUpdateContinuation(_ id: UUID) {
+        updateContinuations.removeValue(forKey: id)
+    }
+
+    private func notifyThemeUpdate() {
+        for continuation in updateContinuations.values {
+            continuation.yield(())
+        }
     }
 }
 
